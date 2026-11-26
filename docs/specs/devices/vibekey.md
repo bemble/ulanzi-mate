@@ -1,0 +1,208 @@
+---
+device: Ulanzi VibeKey (model AU05)
+status: draft
+last_reviewed: 2026-11-26
+---
+
+# Ulanzi VibeKey (AU05)
+
+## Summary
+
+The VibeKey is a small wireless macro controller with three keys, a clickable rotary knob, a 4-channel LED ring and a built-in microphone. It connects to the Mac through a **2.4 GHz USB dongle**. The dongle stays attached when the device is off; it then reports the device as "powered off" rather than disappearing.
+
+Unlike the D100H, the VibeKey has a **vendor command channel**: the host can read battery, firmware and serial number, and can control the LEDs, microphone and power timeouts. Every message on that channel is encrypted with TEA (Tiny Encryption Algorithm) and a fixed key.
+
+### Verification levels
+
+| Label | Meaning |
+| --- | --- |
+| **confirmed** | Verified by us on our own hardware. |
+| **upstream** | Implemented and exercised in the source project on real hardware, but not yet re-verified by us. |
+| **assumed** | Inferred or unclear; must be verified before we rely on it. |
+
+Everything below is **upstream** unless marked otherwise. Nothing is **confirmed** yet.
+
+## Capabilities
+
+| Control / feature | Direction | Notes |
+| --- | --- | --- |
+| K1, K2, K3 keys | Input | Separate down and up events → short/long press possible |
+| Knob press | Input | Down and up events |
+| Knob rotate left / right | Input | One "down" event per step, no up event |
+| LEDs (4 channels) | Output | Modes: auto (firmware-driven), solid, breathing, off |
+| Microphone on/off | Output + query | |
+| Microphone noise reduction | Output + query | Levels 0 (off) to 3 (high) |
+| Battery | Query | Voltage, percent, charging, fully-charged |
+| Firmware version, serial number | Query | |
+| Standby and sleep timeouts | Output + query | Factory defaults: standby 300 s, sleep 3600 s |
+| Reboot | Output | |
+
+## USB / HID identity
+
+| Field | Value |
+| --- | --- |
+| Vendor ID | `0xFFF1` (generic ID from the radio chipset, shared with other Ulanzi devices such as the D100H) |
+| Product ID | `0x00DD` |
+| Command interface | Usage page `0xFFFC`, usage `0x0001` (vendor-defined) |
+| Report ID | `0x55` |
+| Report size | 64 bytes (report ID + 63 bytes of payload) |
+| Secondary interface | Usage page `0x000C`, usage `0x0001` (Consumer Control). Used only as a **wake signal**: any report on it means the user touched the device. |
+
+Match on vendor ID, product ID **and** usage page: the vendor ID alone is not unique to Ulanzi.
+
+## Encryption
+
+All payloads on the command interface are encrypted with standard 32-round **TEA** in ECB mode (each 8-byte block encrypted on its own).
+
+| Parameter | Value |
+| --- | --- |
+| Key (4 × UInt32) | `0xCAA5BACA, 0xBC2A8A6D, 0xCA5A9EBA, 0x9BB88BCA` |
+| Delta | `0x9E3779B9` |
+| Word order | Each 8-byte block is two **little-endian** UInt32 values (left, right) |
+| Decrypt initial sum | `0xC6EF3720` (= delta × 32) |
+
+**Test vectors** (one 8-byte block):
+
+| Plaintext | Ciphertext |
+| --- | --- |
+| `01 06 50 01 00 00 00 00` | `57 DF 12 E6 02 D7 9D FD` |
+| `00 00 00 00 00 00 00 00` | `38 90 C4 99 A3 60 AA AD` |
+
+### Sending (output reports)
+
+1. Build a 64-byte plaintext, zero-padded.
+2. Encrypt all 64 bytes (8 blocks).
+3. Send `[0x55] + first 63 bytes of ciphertext` as an output report with report ID `0x55`.
+
+The last block is therefore truncated by one byte. That is harmless because every command field sits in the first 56 bytes (7 full blocks).
+
+### Receiving (input reports)
+
+1. Strip the leading `0x55` if the OS delivered it as part of the buffer (IOKit's report callback passes the report ID separately; check it rather than guessing from the first byte).
+2. Decrypt as many whole 8-byte blocks as are available (usually 56 bytes = 7 blocks).
+
+## Plaintext message format
+
+```
+byte 0   type      low 5 bits = message class; device responses set bit 7 (e.g. 0x01 → 0x81)
+byte 1   group
+byte 2   command
+byte 3   op / flag (query, set, or response flag depending on the command)
+byte 4…  payload   multi-byte integers are little-endian
+```
+
+When matching device messages, compare `byte0 & 0x1F`, not the raw byte.
+
+**assumed:** the meaning of `byte 3` isn't consistent across commands (set uses `0x02`, `0x04` or `0x00` depending on the command). Treat the values in the tables below as opaque constants, not as a general rule.
+
+## Host → device commands
+
+All rows show the plaintext before encryption. Unlisted bytes are `0x00`.
+
+| Command | Bytes 0–3 | Payload (byte 4+) |
+| --- | --- | --- |
+| Heartbeat | `06 01 23 00` | `[4]=01` |
+| Software online / offline | `01 01 10 00` | `[4]=03` online, `00` offline |
+| Query battery | `01 01 02 01` | — |
+| Query firmware version | `01 04 04 01` | — |
+| Query serial number | `01 01 0B 01` | — |
+| Query standby timeout | `01 01 2C 01` | — |
+| Set standby timeout | `01 01 2C 02` | `[4..7]` = seconds, UInt32 LE |
+| Query sleep timeout | `01 01 42 01` | — |
+| Set sleep timeout | `01 01 42 02` | `[4..7]` = seconds, UInt32 LE |
+| Query mic noise reduction | `01 01 90 01` | — |
+| Set mic noise reduction | `01 01 90 04` | `[4]` = level 0…3 |
+| Query mic enabled | `01 01 2A 01` | — |
+| Set mic enabled | `01 01 2A 00` | `[4]` = 1 on, 0 off |
+| LED: solid on | `01 0B 88 04` | `[4]=01 [5]=00 [6]=01` |
+| LED: off | `01 0B 88 04` | `[4]=01 [5]=00 [6]=00` |
+| LED: auto (factory) | `01 0B 88 04` | `[4]=01 [5]=00 [6]=02` |
+| LED: breathing | `01 0B 88 04` | `[4]=7C [5]=channel (0…3)`, then 4 groups of 5 bytes starting at byte 8: `02 0A 02 02 02` |
+| Hooks mode | `01 0B 89 04` | `[4]` = 1 on, 0 off |
+| Audio-button system mode | `01 06 51 04` | `[4]` = 1 on, 0 off |
+| Reboot | `01 01 0C 00` | — |
+
+**assumed:**
+- **LED breathing:** what the 5-byte groups mean (likely timing and brightness per phase) hasn't been decoded. Only the values above are known to work.
+- **Hooks mode and audio-button system mode:** the exact effect of each is undocumented. The source project turns both **off** when it resets the device to defaults.
+- **Brightness:** the source API takes a brightness parameter for LEDs but never sends it. Brightness control is unknown.
+
+## Device → host messages
+
+### Input events
+
+Matches when `byte0 & 0x1F == 0x0B` and `byte1 == 0x10`.
+
+| `byte 4` | Control | Phase |
+| --- | --- | --- |
+| `0` | K1 (top key) | `byte 3`: 1 = down, otherwise up |
+| `1` | K2 (middle key) | same |
+| `2` | K3 (bottom key) | same |
+| `3` | Knob press | same |
+| `4` | Knob rotate right | single event, treat as "down" |
+| `5` | Knob rotate left | single event, treat as "down" |
+
+### Notices
+
+Matches when `byte0 & 0x1F == 0x0B` (and the message isn't an input event).
+
+| `byte 1` | Notice | Payload |
+| --- | --- | --- |
+| `0x0D` | Standby state | `byte 2 != 0` → entered standby |
+| `0x0B` | Device on/off | `byte 2 & 0x01` → device on. Arrives in rapid on/off pairs around power transitions. |
+| `0xF0` | Power-on | — |
+
+### Query responses
+
+Responses mirror the query header with bit 7 set on byte 0 (`0x81 …`).
+
+| Header | Response | Payload layout |
+| --- | --- | --- |
+| `81 01 02`, `byte3 & 0x11 == 0x11` | Battery | `[4..5]` mV (UInt16 LE), `[6..7]` percent (UInt16 LE, clamp to 100), `[10]` charging (≠0), `[11] & 0x08` fully charged |
+| `81 01 2C`, `byte3 & 0x11 == 0x11` | Standby timeout | `[4..7]` seconds, UInt32 LE |
+| `81 01 42`, `byte3 & 0x11 == 0x11` | Sleep timeout | `[4..7]` seconds, UInt32 LE |
+| `81 01 90`, `byte3 & 0x11 == 0x11` | Mic noise reduction | `[4]` level |
+| `81 01 2A`, `byte3 & 0x11 == 0x11` | Mic enabled | `[4]` ≠ 0 |
+| `81 04 04` | Firmware version | `[10].[11].[12]` = major.minor.patch |
+| `81 01 0B` | Serial number chunk | `[4]` chunk length, `[5]` segment index, `[6…]` ASCII. Join segments in index order; reject non-printable chunks. |
+
+## Session lifecycle
+
+The firmware has a host-online mode, which the host has to keep alive with heartbeats.
+
+**On connect** (the command interface appears):
+
+1. Send *software offline* to reset to a known baseline.
+2. Send *software online* **once**.
+3. Send a heartbeat.
+4. Query battery, firmware, serial, standby, sleep, mic noise reduction and mic enabled, **25 ms apart**.
+
+**While active:**
+- Send a **heartbeat every 0.8 s**.
+- **Never** resend *software online* as part of the heartbeat: the source reports that it causes LED flashing and firmware watchdog resets.
+- Poll the battery about every 180 s.
+
+**Power saving:**
+- When the host has been idle for the device's standby timeout, or macOS is going to sleep, send *software offline* and **stop all traffic**. The device then drops to deep sleep (~15–30 µA, as reported upstream). Continuous heartbeats otherwise drain the battery overnight.
+- Resume when any of these happens: a key or knob event, a report on the Consumer Control interface (the wake signal), a standby-exit, "device on" or power-on notice, or macOS waking. To resume, send *software online* and a heartbeat, then restart the timers.
+- A device standby notice on its own does **not** require going offline: the source notes the device stays responsive in online mode.
+
+**Reset to defaults** (sequence used upstream):
+hooks mode off → audio-button system mode off → LED auto → mic noise reduction 0 → mic on → standby 300 s → sleep 3600 s → software online → heartbeat.
+
+## macOS permissions
+
+- **Input Monitoring** is needed to open the HID interfaces (`IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)`).
+- **Accessibility** is needed only for actions that synthesize keyboard or mouse events. It isn't part of the protocol.
+
+## Open questions
+
+- What do hooks mode and audio-button system mode actually change?
+- What are the breathing parameters, and is per-channel solid colour or brightness possible?
+- How should `byte 3` be read in general?
+- Is there a way to write key bindings to the device (offline remapping)? None are known.
+- Does the device support more than one dongle or host?
+
+## Source
+
+Derived from [patrick-fu/vibekey-elements](https://github.com/patrick-fu/vibekey-elements) (MIT, © 2026 Patrick Fu) at commit `3f43b46`: `Sources/VibeKeyCore/{VibeKeyCore,VibeKeyProtocol,HIDManager}.swift` and `Tests/VibeKeyCoreTests/`. This spec describes the protocol in our own words. If we reuse any code from that project, keep its copyright notice.
