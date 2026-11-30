@@ -4,6 +4,7 @@
 //   swift run ulanzi-probe observe [seconds]   print everything the VibeKey sends; sends nothing
 //   swift run ulanzi-probe query               send battery/firmware/serial/standby queries only (no online mode)
 //   swift run ulanzi-probe online [seconds]    offline → online → heartbeat every 0.8 s; offline again on exit
+//   swift run ulanzi-probe d100h-ble [seconds] read the D100H's Bluetooth LE battery/device info (read-only)
 
 import Dispatch
 import Foundation
@@ -73,8 +74,17 @@ let arguments = CommandLine.arguments.dropFirst()
 let mode = arguments.first ?? "help"
 let seconds = arguments.dropFirst().first.flatMap(Double.init) ?? 30
 
+if mode == "d100h-ble" {
+    let probe = D100HBLEProbe()
+    probe.start()
+    log("reading the D100H over Bluetooth LE for \(Int(seconds)) s (read-only)…")
+    try? await Task.sleep(for: .seconds(seconds))
+    log("done")
+    exit(0)
+}
+
 guard ["observe", "query", "online"].contains(mode) else {
-    print("usage: ulanzi-probe observe [seconds] | query | online [seconds]")
+    print("usage: ulanzi-probe observe [seconds] | query | online [seconds] | d100h-ble [seconds]")
     exit(mode == "help" ? 0 : 2)
 }
 
