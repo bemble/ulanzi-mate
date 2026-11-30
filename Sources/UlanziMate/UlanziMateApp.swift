@@ -14,6 +14,7 @@ struct UlanziMateApp: App {
             discovery: IOKitDeviceDiscovery(),
             permission: SystemInputMonitoringPermission(),
             knownDevicesStore: UserDefaultsKnownDevicesStore(),
+            bluetooth: CoreBluetoothBatteryReader(),
             openVibeKey: { id in
                 try VibeKeySession(connection: connector.open(id), clock: ContinuousClock())
             }

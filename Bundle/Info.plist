@@ -26,6 +26,8 @@
 	<string>15.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Ulanzi Mate reads the battery level of your Ulanzi D100H dial over Bluetooth. It never changes the dial's settings.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Companion app for Ulanzi devices. Not affiliated with Ulanzi.</string>
 	<key>NSPrincipalClass</key>

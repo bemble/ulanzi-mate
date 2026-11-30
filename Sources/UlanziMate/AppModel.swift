@@ -13,6 +13,10 @@ final class AppModel {
     private(set) var vibeKeyStatus: VibeKeyStatus?
     /// Device models that have connected at least once, remembered across launches.
     private(set) var knownModels: Set<DeviceModel>
+    /// Battery and device information of the D100H, read over Bluetooth LE.
+    private(set) var d100hInfo: BLEDeviceInfo?
+    /// The Bluetooth permission, once reading has started (only after a D100H was seen).
+    private(set) var bluetoothAccess: BluetoothAccess?
 
     /// Opens a session to a discovered VibeKey command interface.
     typealias VibeKeyOpener = @Sendable (DiscoveredDevice.ID) throws -> any VibeKeyMonitor
@@ -22,6 +26,8 @@ final class AppModel {
     private let permissionPollInterval: Duration
     private let openVibeKey: VibeKeyOpener
     private let knownDevicesStore: any KnownDevicesStore
+    private let bluetooth: any BLEBatteryReader
+    @ObservationIgnored private var bluetoothTask: Task<Void, Never>?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Attached VibeKey interfaces, in attach order; the first one gets a session.
     @ObservationIgnored private var vibeKeyIDs: [DiscoveredDevice.ID] = []
@@ -44,9 +50,11 @@ final class AppModel {
         permission: any InputMonitoringPermission,
         permissionPollInterval: Duration = .seconds(2),
         knownDevicesStore: any KnownDevicesStore = InMemoryKnownDevicesStore(),
+        bluetooth: any BLEBatteryReader = FakeBLEBatteryReader(),
         openVibeKey: @escaping VibeKeyOpener
     ) {
         self.knownDevicesStore = knownDevicesStore
+        self.bluetooth = bluetooth
         knownModels = knownDevicesStore.load()
         self.discovery = discovery
         self.permission = permission
@@ -68,11 +76,14 @@ final class AppModel {
         tasks.append(Task { [weak self] in
             await self?.watchPermission()
         })
+        startBluetoothIfNeeded()
     }
 
     func stop() {
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
+        bluetoothTask?.cancel()
+        bluetoothTask = nil
         closeVibeKey()
     }
 
@@ -88,9 +99,15 @@ final class AppModel {
 
     private func handle(_ event: DiscoveryEvent) {
         devices.apply(event)
-        if case let .attached(device) = event, let model = DeviceModel(match: device.match), !knownModels.contains(model) {
-            knownModels.insert(model)
-            knownDevicesStore.save(knownModels)
+        if case let .attached(device) = event, let model = DeviceModel(match: device.match) {
+            if !knownModels.contains(model) {
+                knownModels.insert(model)
+                knownDevicesStore.save(knownModels)
+            }
+            if model == .d100h {
+                startBluetoothIfNeeded()
+                bluetooth.refresh()
+            }
         }
         switch event {
         case let .attached(device) where DeviceModel(match: device.match) == .vibeKey:
@@ -106,6 +123,22 @@ final class AppModel {
             break
         }
         openVibeKeyIfNeeded()
+    }
+
+    // MARK: - D100H over Bluetooth
+
+    /// Starts reading the D100H battery, only once a D100H has been seen
+    /// (this is what triggers the macOS Bluetooth prompt).
+    private func startBluetoothIfNeeded() {
+        guard bluetoothTask == nil, knownModels.contains(.d100h) else { return }
+        let match = DeviceModel.d100h.hidMatch
+        let updates = bluetooth.updates(vendorID: match.vendorID, productID: match.productID)
+        bluetoothTask = Task { [weak self] in
+            for await update in updates {
+                self?.bluetoothAccess = update.access
+                self?.d100hInfo = update.device
+            }
+        }
     }
 
     private func openVibeKeyIfNeeded() {
@@ -154,8 +187,13 @@ final class AppModel {
     /// One dot per known model, in menu order.
     var indicatorDots: [(model: DeviceModel, color: IndicatorColor)] {
         DeviceModel.allCases.filter(knownModels.contains).map { model in
-            (model, IndicatorColor.of(model: model, count: unitCount(for: model), vibeKey: vibeKeyStatus))
+            (model, IndicatorColor.of(model: model, count: unitCount(for: model), vibeKey: vibeKeyStatus, d100h: d100hInfo))
         }
+    }
+
+    /// The Bluetooth notice shows only when a D100H is known and access is refused.
+    var needsBluetoothAccess: Bool {
+        knownModels.contains(.d100h) && bluetoothAccess == .denied
     }
 
     /// What the "Grant access…" button should do.

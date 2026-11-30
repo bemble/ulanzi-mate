@@ -1,14 +1,18 @@
 import AppKit
 import UlanziDevices
+import UlanziTransport
 
 /// The color of a device's status dot, used both in the menu bar and in the
 /// menu rows (spec 0002 › Menu-bar indicator).
 enum IndicatorColor: Equatable {
     case gray, red, orange, yellow, green
 
-    static func of(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?) -> Self {
+    static func of(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?, d100h: BLEDeviceInfo? = nil) -> Self {
         guard count > 0 else { return .gray }
-        guard model == .vibeKey, let vibeKey else { return .green }
+        if model == .d100h {
+            return d100h?.batteryPercent.map(of(batteryPercent:)) ?? .green
+        }
+        guard let vibeKey else { return .green }
         if vibeKey.power == .off {
             return .gray
         }

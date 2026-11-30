@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import UlanziDevices
 import UlanziProtocol
+import UlanziTransport
 
 /// The window shown from the menu-bar icon.
 struct MenuContent: View {
@@ -17,14 +18,21 @@ struct MenuContent: View {
                     state: DeviceRowState(
                         model: device,
                         count: model.unitCount(for: device),
-                        vibeKey: model.vibeKeyStatus
+                        vibeKey: model.vibeKeyStatus,
+                        d100h: model.d100hInfo
                     )
                 )
             }
 
             if model.permissionStatus != .granted {
                 Divider()
-                PermissionNotice(grant: grantAccess)
+                PermissionNotice(title: "Input Monitoring needed", grant: grantAccess)
+            }
+            if model.needsBluetoothAccess {
+                Divider()
+                PermissionNotice(title: "Bluetooth access needed for the D100H battery") {
+                    SystemSettings.openBluetoothPrivacy()
+                }
             }
 
             Divider()
@@ -70,19 +78,22 @@ struct DeviceRowState: Equatable {
         self.info = info
     }
 
-    init(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?) {
-        let dot = IndicatorColor.of(model: model, count: count, vibeKey: vibeKey)
+    init(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?, d100h: BLEDeviceInfo? = nil) {
+        let dot = IndicatorColor.of(model: model, count: count, vibeKey: vibeKey, d100h: d100h)
         guard count > 0 else {
             self.init(status: DeviceRowState.connection(0), dot: dot)
             return
         }
-        guard model == .vibeKey, let vibeKey else {
+        if model == .d100h {
+            let status = d100h?.batteryPercent.map { "\($0) %" } ?? DeviceRowState.connection(count)
+            self.init(status: status, dot: dot, info: Self.info(firmware: d100h?.firmwareRevision, serial: d100h?.serialNumber))
+            return
+        }
+        guard let vibeKey else {
             self.init(status: DeviceRowState.connection(count), dot: dot)
             return
         }
-        let details = [vibeKey.firmware.map { "Firmware \($0)" }, vibeKey.serialNumber.map { "Serial number \($0)" }]
-            .compactMap(\.self)
-        let info = details.isEmpty ? nil : details.joined(separator: "\n")
+        let info = Self.info(firmware: vibeKey.firmware, serial: vibeKey.serialNumber)
 
         switch vibeKey.power {
         case .off:
@@ -94,6 +105,12 @@ struct DeviceRowState: Equatable {
             let isCharging = vibeKey.battery.map { $0.isCharging && !$0.isFullyCharged } ?? false
             self.init(status: status, dot: dot, isStale: vibeKey.isStale, isCharging: isCharging, info: info)
         }
+    }
+
+    /// Tooltip text: one line per known value, or `nil` when nothing is known.
+    static func info(firmware: String?, serial: String?) -> String? {
+        let lines = [firmware.map { "Firmware \($0)" }, serial.map { "Serial number \($0)" }].compactMap(\.self)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     /// "Not connected", "Connected" or "Connected (n)".
@@ -144,11 +161,12 @@ struct DeviceRow: View {
 }
 
 struct PermissionNotice: View {
+    let title: String
     let grant: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Input Monitoring needed", systemImage: "exclamationmark.triangle")
+            Label(title, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.orange)
             Button("Grant access…", action: grant)
         }
@@ -158,6 +176,12 @@ struct PermissionNotice: View {
 enum SystemSettings {
     static func openInputMonitoring() {
         let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+        guard let url = URL(string: pane) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    static func openBluetoothPrivacy() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth"
         guard let url = URL(string: pane) else { return }
         NSWorkspace.shared.open(url)
     }
