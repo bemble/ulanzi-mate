@@ -1,0 +1,20 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "UlanziMate",
+    platforms: [.macOS(.v14)],
+    targets: [
+        .target(name: "UlanziTransport"),
+        .target(name: "UlanziProtocol"),
+        .target(name: "UlanziDevices", dependencies: ["UlanziProtocol", "UlanziTransport"]),
+        .target(name: "UlanziActions"),
+        .executableTarget(
+            name: "UlanziMate",
+            dependencies: ["UlanziTransport", "UlanziProtocol", "UlanziDevices", "UlanziActions"]
+        ),
+        .testTarget(name: "UlanziDevicesTests", dependencies: ["UlanziDevices"]),
+        .testTarget(name: "UlanziTransportTests", dependencies: ["UlanziTransport"]),
+    ],
+    swiftLanguageModes: [.v6]
+)
