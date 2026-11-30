@@ -34,6 +34,15 @@ This repo separates *what/why* from *how*:
 | Plan  | `docs/plans/`   | Agents   | How to build a spec: ordered, small, verifiable steps with exact files, commands, and done-checks. |
 | ADR   | `docs/adr/`     | Both     | Architecture decisions that are expensive to reverse (one decision per file, never rewritten — superseded instead). |
 
+### README (`README.md`)
+
+The README is the front door for users, not documentation for contributors or agents. Keep it **short and human-readable**:
+
+- Contains only: a one-line pitch, supported devices, install (`brew install --cask ulanzi-mate`), first-run permissions, a screenshot, and links to `docs/` and the license.
+- Aim for **under about 100 lines**. If a section grows past a few paragraphs, move it to `docs/` and link to it.
+- Plain language for a non-developer Mac user. No protocol details, architecture, internal APIs or agent instructions; those belong in specs, ADRs or this file.
+- When you edit the README, make the smallest change that keeps it accurate, and don't let it grow without need. Reword or remove outdated content rather than appending to it.
+
 ### Specs (`docs/specs/NNNN-short-title.md`)
 
 Written in plain prose for a product/engineering reader. Required sections:
