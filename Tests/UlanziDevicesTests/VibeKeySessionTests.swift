@@ -121,6 +121,7 @@ struct VibeKeySessionTests {
     @Test func comingBackOnRefreshesStatus() async {
         let fixture = Fixture()
         await fixture.session.start()
+        await waitUntil { fixture.connection.sentReports.count == 4 }
         await fixture.advance(seconds: 3)
         #expect(await fixture.session.status.power == .off)
         let sentBefore = fixture.connection.sentReports.count
