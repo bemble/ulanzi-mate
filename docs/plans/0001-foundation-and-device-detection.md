@@ -1,6 +1,6 @@
 ---
 spec: docs/specs/0001-foundation-and-device-detection.md
-status: todo
+status: in-progress
 ---
 
 # Plan 0001: Foundation and device detection

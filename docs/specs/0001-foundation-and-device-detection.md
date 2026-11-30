@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 plan: docs/plans/0001-foundation-and-device-detection.md
 ---
 
@@ -62,9 +62,12 @@ Clicking the menu-bar icon shows, top to bottom:
 9. Starting a second copy doesn't create a second menu-bar icon.
 10. The README explains in plain language what the app does today, how to build it, and which permission it asks for.
 
+## Decisions
+
+- **Bundle identifier:** `app.ulanzimate`.
+- **Menu-bar icon:** SF Symbol `dial.medium` until there is a real icon.
+- **Minimum macOS:** 14 (Sonoma).
+
 ## Open questions
 
-- **Bundle identifier.** Proposed: `app.ulanzimate`, the same as the logging subsystem in AGENT.md. It is hard to change after the first release.
-- **Menu-bar icon.** Proposed: the SF Symbol `dial.medium` until there is a real icon.
-- **Minimum macOS.** AGENT.md says macOS 14 (Sonoma). Keep it?
 - **Detection before permission.** Can devices be detected before Input Monitoring is granted? (assumed yes for enumeration, to verify). If not, the device rows say "Waiting for permission" instead of "Not connected".
