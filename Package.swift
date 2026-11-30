@@ -13,6 +13,7 @@ let package = Package(
             name: "UlanziMate",
             dependencies: ["UlanziTransport", "UlanziProtocol", "UlanziDevices", "UlanziActions"]
         ),
+        .testTarget(name: "UlanziProtocolTests", dependencies: ["UlanziProtocol"]),
         .testTarget(name: "UlanziDevicesTests", dependencies: ["UlanziDevices"]),
         .testTarget(name: "UlanziTransportTests", dependencies: ["UlanziTransport"]),
         .testTarget(name: "UlanziMateTests", dependencies: ["UlanziMate", "UlanziDevices", "UlanziTransport"])
