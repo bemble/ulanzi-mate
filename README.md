@@ -2,7 +2,7 @@
 
 A lightweight, native macOS companion app for Ulanzi controllers.
 
-> **Early development.** Ulanzi Mate currently shows which supported devices are connected. Customizing keys and dials comes next.
+> **Early development.** Ulanzi Mate shows which devices are connected and, for the VibeKey, its battery level. Your keys and knob keep working exactly as before. Customizing them comes next.
 
 ## Supported devices
 
@@ -22,7 +22,7 @@ make bootstrap   # installs SwiftFormat and SwiftLint (needs Xcode)
 make run         # builds "Ulanzi Mate.app" and opens it
 ```
 
-Ulanzi Mate lives in the menu bar (look for the dial icon); it has no Dock icon.
+Ulanzi Mate lives in the menu bar (look for the dial icon); it has no Dock icon. Next to the icon, one dot per device shows its state: gray when disconnected or off, then green, yellow, orange or red as the battery runs down.
 
 ## Permissions
 
