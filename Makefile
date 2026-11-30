@@ -1,4 +1,4 @@
-.PHONY: bootstrap build test lint format check
+.PHONY: bootstrap build test lint format check app run
 
 bootstrap:
 	brew list swiftformat >/dev/null 2>&1 || brew install swiftformat
@@ -18,3 +18,9 @@ format:
 	swiftformat .
 
 check: lint build test
+
+app:
+	scripts/bundle-app.sh
+
+run: app
+	open ".build/Ulanzi Mate.app"
