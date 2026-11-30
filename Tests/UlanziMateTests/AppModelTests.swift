@@ -301,13 +301,13 @@ struct DeviceRowStateTests {
         #expect(state.isStale)
     }
 
-    @Test func detailShowsFirmwareAndSerial() {
+    @Test func infoShowsFirmwareAndSerial() {
         let state = DeviceRowState(model: .vibeKey, count: 1, vibeKey: vibeKey {
             $0.power = .on
             $0.firmware = "4.4.2"
             $0.serialNumber = "C4D35I018U3677605"
         })
-        #expect(state.detail == "Firmware 4.4.2 · S/N C4D35I018U3677605")
-        #expect(DeviceRowState(model: .vibeKey, count: 1, vibeKey: VibeKeyStatus()).detail == nil)
+        #expect(state.info == "Firmware 4.4.2\nSerial number C4D35I018U3677605")
+        #expect(DeviceRowState(model: .vibeKey, count: 1, vibeKey: VibeKeyStatus()).info == nil)
     }
 }

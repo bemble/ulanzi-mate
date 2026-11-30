@@ -29,7 +29,7 @@ The VibeKey row from spec 0001 gains status details when the dongle is connected
 | VibeKey on, status not read yet | "Connected" |
 | VibeKey asleep (power saving) | The last known battery level, marked as possibly out of date (e.g. greyed) |
 
-Below the row, in smaller text: **firmware version** and **serial number**, once known.
+At the end of the row, an **info icon** (ⓘ) whose tooltip shows the **firmware version** and **serial number**, once known. *(Changed 2026-11-30 at the user's request; was a smaller second line.)*
 
 With several VibeKey dongles plugged in, the details show the first one only. Multi-device support comes later.
 

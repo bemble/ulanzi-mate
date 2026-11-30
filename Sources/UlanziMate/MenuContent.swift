@@ -58,15 +58,15 @@ struct DeviceRowState: Equatable {
     /// The value is the last known one (device asleep or silent).
     var isStale = false
     var isCharging = false
-    /// Smaller second line, e.g. firmware and serial number.
-    var detail: String?
+    /// Shown in the tooltip of an info icon at the end of the row (firmware, serial number).
+    var info: String?
 
-    init(status: String, isConnected: Bool, isStale: Bool = false, isCharging: Bool = false, detail: String? = nil) {
+    init(status: String, isConnected: Bool, isStale: Bool = false, isCharging: Bool = false, info: String? = nil) {
         self.status = status
         self.isConnected = isConnected
         self.isStale = isStale
         self.isCharging = isCharging
-        self.detail = detail
+        self.info = info
     }
 
     init(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?) {
@@ -78,19 +78,19 @@ struct DeviceRowState: Equatable {
             self.init(status: DeviceRowState.connection(count), isConnected: true)
             return
         }
-        let details = [vibeKey.firmware.map { "Firmware \($0)" }, vibeKey.serialNumber.map { "S/N \($0)" }]
+        let details = [vibeKey.firmware.map { "Firmware \($0)" }, vibeKey.serialNumber.map { "Serial number \($0)" }]
             .compactMap(\.self)
-        let detail = details.isEmpty ? nil : details.joined(separator: " · ")
+        let info = details.isEmpty ? nil : details.joined(separator: "\n")
 
         switch vibeKey.power {
         case .off:
-            self.init(status: "Powered off", isConnected: true, detail: detail)
+            self.init(status: "Powered off", isConnected: true, info: info)
         case .unknown:
-            self.init(status: DeviceRowState.connection(count), isConnected: true, detail: detail)
+            self.init(status: DeviceRowState.connection(count), isConnected: true, info: info)
         case .on:
             let status = vibeKey.battery.map(Self.battery) ?? DeviceRowState.connection(count)
             let isCharging = vibeKey.battery.map { $0.isCharging && !$0.isFullyCharged } ?? false
-            self.init(status: status, isConnected: true, isStale: vibeKey.isStale, isCharging: isCharging, detail: detail)
+            self.init(status: status, isConnected: true, isStale: vibeKey.isStale, isCharging: isCharging, info: info)
         }
     }
 
@@ -116,27 +116,25 @@ struct DeviceRow: View {
     let state: DeviceRowState
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Image(systemName: "circle.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(state.isConnected ? .green : .secondary)
-                Text(name)
-                Spacer()
-                if state.isCharging {
-                    Image(systemName: "bolt.fill")
-                        .foregroundStyle(.secondary)
-                }
-                Text(state.status)
+        HStack {
+            Image(systemName: "circle.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(state.isConnected ? .green : .secondary)
+            Text(name)
+            Spacer()
+            if state.isCharging {
+                Image(systemName: "bolt.fill")
                     .foregroundStyle(.secondary)
-                    .opacity(state.isStale ? 0.5 : 1)
-                    .help(state.isStale ? "Last known value — the device is asleep" : "")
             }
-            if let detail = state.detail {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .padding(.leading, 16)
+            Text(state.status)
+                .foregroundStyle(.secondary)
+                .opacity(state.isStale ? 0.5 : 1)
+                .help(state.isStale ? "Last known value — the device is asleep" : "")
+            if let info = state.info {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .help(info)
+                    .accessibilityLabel(info)
             }
         }
         .accessibilityElement(children: .combine)
