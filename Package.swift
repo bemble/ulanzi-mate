@@ -9,6 +9,7 @@ let package = Package(
         .target(name: "UlanziProtocol"),
         .target(name: "UlanziDevices", dependencies: ["UlanziProtocol", "UlanziTransport"]),
         .target(name: "UlanziActions"),
+        .target(name: "UlanziTestSupport"),
         .executableTarget(
             name: "UlanziMate",
             dependencies: ["UlanziTransport", "UlanziProtocol", "UlanziDevices", "UlanziActions"]
@@ -17,6 +18,7 @@ let package = Package(
             name: "ulanzi-probe",
             dependencies: ["UlanziTransport", "UlanziProtocol", "UlanziDevices"]
         ),
+        .testTarget(name: "UlanziTestSupportTests", dependencies: ["UlanziTestSupport"]),
         .testTarget(name: "UlanziProtocolTests", dependencies: ["UlanziProtocol"]),
         .testTarget(name: "UlanziDevicesTests", dependencies: ["UlanziDevices"]),
         .testTarget(name: "UlanziTransportTests", dependencies: ["UlanziTransport"]),
