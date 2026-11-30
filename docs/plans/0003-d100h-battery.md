@@ -1,0 +1,37 @@
+---
+spec: docs/specs/0003-d100h-battery.md
+status: todo
+---
+
+# Plan 0003: D100H battery
+
+## Context
+
+- Spec: [0003](../specs/0003-d100h-battery.md). Read-only Bluetooth LE access; never write to the dial.
+- Device facts: [d100h.md](../specs/devices/d100h.md). macOS reports the D100H as `Ulanzi Dial`, `DeviceAddress` `ca-61-f1-b9-18-55`, HID `SerialNumber` `20250600`, and `system_profiler` shows "Battery Level: 100 %".
+- Builds on plan 0002: `DeviceRowState` (with `info`), `IndicatorColor`, `AppModel`, permission notice pattern.
+- New framework: Core Bluetooth (Apple). Standard UUIDs: Battery Service `180F` / Battery Level `2A19`; Device Information `180A` / Serial Number `2A25`, Firmware Revision `2A26`.
+
+## Steps
+
+- [ ] 1. **Hardware check (gate).** Add `ulanzi-probe d100h-ble`: create a `CBCentralManager`, wait for `.poweredOn`, call `retrieveConnectedPeripherals(withServices: [180F])` (and `[180A]`), connect, discover services and characteristics, read Battery Level, Serial Number and Firmware Revision, subscribe to Battery Level notifications for 60 s, print everything. Read-only: no writes. The terminal needs the Bluetooth permission. Record in Notes and in the D100H device spec: whether the peripheral is found, the battery value against `system_profiler`, whether notifications arrive, the DIS values, and the peripheral's identifier and name. **Stop and report** if the Battery Service can't be read from a connected D100H. — verify: findings recorded; user present to grant the permission
+- [ ] 2. **Bluetooth battery reader.** In `UlanziTransport`, add a `BLEBatteryReader` protocol (stream of `[peripheral name/ID: BLEDeviceInfo]` with battery percent, serial, firmware) and a Core Bluetooth implementation on its own queue: retrieve connected peripherals with Battery Service, read and subscribe, refresh at least every 5 min, follow connect and disconnect. Add a fake. Map the Core Bluetooth permission state to a `BluetoothPermission` value. — verify: `make check`
+- [ ] 3. **Matching.** Decide how a BLE peripheral maps to the discovered HID device (per step 1: name and/or address), as a pure, tested function. — verify: `make check`
+- [ ] 4. **App wiring.** `AppModel` starts the reader only once a D100H has been seen (`knownModels` contains `.d100h`) and exposes `d100hInfo`. Add `NSBluetoothAlwaysUsageDescription` to `Bundle/Info.plist`. Add the "Bluetooth access needed" notice. — verify: `make check`
+- [ ] 5. **Row, dot, tooltip.** Extend `DeviceRowState` and `IndicatorColor` for the D100H battery, and give the D100H row its ⓘ tooltip (serial, firmware). Tests for thresholds and fallbacks (no permission → "Connected", green). — verify: `make check`
+- [ ] 6. **Manual verification.** Spec criteria 1–6 with the hardware. — verify: Notes filled in
+- [ ] 7. **Docs.** CHANGELOG, README (new permission), device spec labels; plan done, spec implemented. — verify: `make check`
+
+## Done when
+
+| Spec criterion | Covered by |
+| --- | --- |
+| 1, 3 battery shown, reconnect | step 1 gate, reader fake tests (step 2), manual step 6 |
+| 2 dot colors | step 5 tests |
+| 4 tooltip | step 5 tests + manual |
+| 5 permission | step 4 + manual |
+| 6 buttons unchanged | read-only design + manual |
+
+## Notes
+
+_(append-only, record discoveries during execution)_
