@@ -1,6 +1,6 @@
 ---
 spec: docs/specs/0003-d100h-battery.md
-status: todo
+status: in-progress
 ---
 
 # Plan 0003: D100H battery
