@@ -205,6 +205,20 @@ serial 1  81 01 0B 11 07 01 33 36 37 37 36 30 35 00 00 00   "3677605"
 standby   81 01 2C 11 08 07 00 00 00 00 00 00 00 00 00 00   1800 s
 ```
 
+## Composite keyboard / mouse / media interface
+
+**confirmed** from the I/O Registry on 2026-11-30: besides the command interface, the dongle exposes **one** composite HID device. Its primary usage is Consumer `0x0C/0x01`, with usage pairs Consumer `0x0C/0x01`, Mouse `0x01/0x02`, Pointer `0x01/0x01` and Keyboard `0x01/0x06`. Max input report: 9 bytes. Opening it requires Input Monitoring.
+
+Report descriptor (decoded):
+
+| Report ID | Collection | Layout after the ID byte |
+| --- | --- | --- |
+| `1` | Consumer Control | one 16-bit usage (`0x000`–`0x3FF`), little-endian |
+| `2` | Mouse | buttons (5 bits + 3 padding), X (int8), Y (int8), **wheel** (int8), **AC Pan** (int8, consumer `0x238`) |
+| `3` | Keyboard | modifiers (8 bits, `E0`–`E7`), reserved byte, 6 key usages (`0x00`–`0xA4`); output: 5 LED bits |
+
+So the factory behavior is plain HID: the keys are **keyboard** reports and the knob scroll is a **mouse wheel** report. Which exact key or wheel value each control sends is to be captured (plan 0004, step 1).
+
 ## Factory key behaviour
 
 **confirmed** by the user on 2026-11-30, with no app driving the device (firmware 4.4.2). These come from the device itself, on its standard HID interfaces, not from the command channel:

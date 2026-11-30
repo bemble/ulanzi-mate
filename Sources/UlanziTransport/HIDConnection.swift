@@ -33,5 +33,14 @@ public protocol HIDConnection: Sendable {
 
 /// Opens connections to discovered interfaces.
 public protocol HIDConnector: Sendable {
-    func open(_ id: DiscoveredDevice.ID) throws(HIDConnectionError) -> any HIDConnection
+    /// Opens an interface. With `exclusive`, the interface is seized: macOS
+    /// stops receiving its input until the connection closes.
+    func open(_ id: DiscoveredDevice.ID, exclusive: Bool) throws(HIDConnectionError) -> any HIDConnection
+}
+
+public extension HIDConnector {
+    /// Opens an interface without seizing it.
+    func open(_ id: DiscoveredDevice.ID) throws(HIDConnectionError) -> any HIDConnection {
+        try open(id, exclusive: false)
+    }
 }

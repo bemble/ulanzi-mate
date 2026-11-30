@@ -68,7 +68,7 @@ public final class FakeHIDConnector: HIDConnector {
         connections.withLock { $0[id] }
     }
 
-    public func open(_ id: DiscoveredDevice.ID) throws(HIDConnectionError) -> any HIDConnection {
+    public func open(_ id: DiscoveredDevice.ID, exclusive _: Bool) throws(HIDConnectionError) -> any HIDConnection {
         let connection = FakeHIDConnection()
         connections.withLock { $0[id] = connection }
         return connection

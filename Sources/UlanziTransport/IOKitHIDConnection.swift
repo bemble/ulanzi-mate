@@ -8,13 +8,15 @@ private let logger = Logger(subsystem: "app.ulanzimate", category: "transport")
 public struct IOKitHIDConnector: HIDConnector {
     public init() {}
 
-    public func open(_ id: DiscoveredDevice.ID) throws(HIDConnectionError) -> any HIDConnection {
-        try IOKitHIDConnection(registryID: id.rawValue)
+    public func open(_ id: DiscoveredDevice.ID, exclusive: Bool) throws(HIDConnectionError) -> any HIDConnection {
+        try IOKitHIDConnection(registryID: id.rawValue, exclusive: exclusive)
     }
 }
 
-/// ``HIDConnection`` backed by `IOHIDDevice`. Never seizes the device: other
-/// clients, including macOS itself, keep receiving its input.
+/// ``HIDConnection`` backed by `IOHIDDevice`. Non-exclusive by default: other
+/// clients, including macOS itself, keep receiving its input. When opened
+/// exclusively (seized), macOS stops receiving the interface's input until
+/// the connection closes.
 ///
 /// All callbacks run on a private serial queue; sends are serialized on it too.
 final class IOKitHIDConnection: HIDConnection, @unchecked Sendable {
@@ -24,17 +26,20 @@ final class IOKitHIDConnection: HIDConnection, @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.ulanzimate.hid-connection")
     private let buffer: UnsafeMutablePointer<UInt8>
     private let bufferSize: Int
+    private let options: IOOptionBits
     private var isClosed = false // only touched on `queue`
 
-    init(registryID: UInt64) throws(HIDConnectionError) {
+    init(registryID: UInt64, exclusive: Bool = false) throws(HIDConnectionError) {
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IORegistryEntryIDMatching(registryID))
         guard service != IO_OBJECT_NULL else { throw .deviceNotFound }
         defer { IOObjectRelease(service) }
         guard let device = IOHIDDeviceCreate(kCFAllocatorDefault, service) else { throw .deviceNotFound }
 
-        let status = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
+        let options = IOOptionBits(exclusive ? kIOHIDOptionsTypeSeizeDevice : kIOHIDOptionsTypeNone)
+        let status = IOHIDDeviceOpen(device, options)
         guard status == kIOReturnSuccess else { throw .openFailed(status) }
 
+        self.options = options
         self.device = device
         let reported = (IOHIDDeviceGetProperty(device, kIOHIDMaxInputReportSizeKey as CFString) as? NSNumber)?.intValue ?? 0
         bufferSize = max(reported, 64)
@@ -54,7 +59,7 @@ final class IOKitHIDConnection: HIDConnection, @unchecked Sendable {
             Unmanaged<IOKitHIDConnection>.fromOpaque(context).takeUnretainedValue().closeOnQueue()
         }, context)
         IOHIDDeviceSetCancelHandler(device) { [buffer, bufferSize] in
-            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            IOHIDDeviceClose(device, options)
             buffer.deinitialize(count: bufferSize)
             buffer.deallocate()
             Unmanaged<IOKitHIDConnection>.fromOpaque(context).release()
@@ -62,7 +67,7 @@ final class IOKitHIDConnection: HIDConnection, @unchecked Sendable {
         IOHIDDeviceSetDispatchQueue(device, queue)
         IOHIDDeviceActivate(device)
         continuation.onTermination = { [weak self] _ in self?.close() }
-        logger.info("Opened HID interface \(registryID, privacy: .public)")
+        logger.info("Opened HID interface \(registryID, privacy: .public)\(exclusive ? " exclusively" : "", privacy: .public)")
     }
 
     func send(_ report: [UInt8], reportID: UInt8) throws(HIDConnectionError) {

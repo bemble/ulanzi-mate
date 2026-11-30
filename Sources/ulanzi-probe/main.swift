@@ -5,6 +5,8 @@
 //   swift run ulanzi-probe query               send battery/firmware/serial/standby queries only (no online mode)
 //   swift run ulanzi-probe online [seconds]    offline → online → heartbeat every 0.8 s; offline again on exit
 //   swift run ulanzi-probe d100h-ble [seconds] read the D100H's Bluetooth LE battery/device info (read-only)
+//   swift run ulanzi-probe seize [seconds]     like observe, but opens the VibeKey's keyboard/mouse/media
+//                                              interface exclusively, so macOS stops receiving it; released on exit
 
 import Dispatch
 import Foundation
@@ -49,7 +51,7 @@ func discoverInterfaces() async -> [DiscoveredDevice] {
 
 func describe(_ report: HIDInputReport, on interface: HIDMatch) -> String {
     guard interface == vibeKeyCommands else {
-        return "consumer  id=\(report.reportID) raw=\(hex(report.bytes))"
+        return "hid       \(describeComposite(report.bytes))  raw=\(hex(report.bytes))"
     }
     let hasID = report.reportID == UInt32(VibeKeyFrame.reportID) && report.bytes.first == VibeKeyFrame.reportID
     guard let plain = try? VibeKeyFrame.plaintext(fromInputReport: report.bytes, hasReportID: hasID) else {
@@ -57,6 +59,26 @@ func describe(_ report: HIDInputReport, on interface: HIDMatch) -> String {
     }
     let message = VibeKeyMessage(plaintext: plain).map { "\($0)" } ?? "unknown"
     return "commands  \(message)  plain=\(hex(plain.prefix(16)))…"
+}
+
+/// Decodes the VibeKey composite interface (report descriptor in the device spec):
+/// 1 = consumer usage, 2 = mouse, 3 = keyboard.
+func describeComposite(_ bytes: [UInt8]) -> String {
+    guard let id = bytes.first else { return "empty" }
+    func int8(_ index: Int) -> Int {
+        index < bytes.count ? Int(Int8(bitPattern: bytes[index])) : 0
+    }
+    switch id {
+    case 1 where bytes.count >= 3:
+        return String(format: "consumer usage 0x%04X", Int(bytes[1]) | Int(bytes[2]) << 8)
+    case 2 where bytes.count >= 2:
+        return "mouse buttons=\(bytes[1]) x=\(int8(2)) y=\(int8(3)) wheel=\(int8(4)) pan=\(int8(5))"
+    case 3 where bytes.count >= 3:
+        let keys = bytes.dropFirst(3).filter { $0 != 0 }.map { String(format: "0x%02X", $0) }
+        return String(format: "keyboard modifiers=0x%02X keys=", bytes[1]) + "[\(keys.joined(separator: ", "))]"
+    default:
+        return "report \(id)"
+    }
 }
 
 func send(_ command: VibeKeyCommand, on connection: any HIDConnection) {
@@ -83,8 +105,8 @@ if mode == "d100h-ble" {
     exit(0)
 }
 
-guard ["observe", "query", "online"].contains(mode) else {
-    print("usage: ulanzi-probe observe [seconds] | query | online [seconds] | d100h-ble [seconds]")
+guard ["observe", "query", "online", "seize"].contains(mode) else {
+    print("usage: ulanzi-probe observe [seconds] | query | online [seconds] | seize [seconds] | d100h-ble [seconds]")
     exit(mode == "help" ? 0 : 2)
 }
 
@@ -98,8 +120,9 @@ let connector = IOKitHIDConnector()
 var connections: [(HIDMatch, any HIDConnection)] = []
 for interface in interfaces {
     do {
-        try connections.append((interface.match, connector.open(interface.id)))
-        log("opened \(interface.match)")
+        let exclusive = mode == "seize" && interface.match == vibeKeyConsumer
+        try connections.append((interface.match, connector.open(interface.id, exclusive: exclusive)))
+        log("opened \(interface.match)\(exclusive ? " EXCLUSIVELY (macOS no longer receives it)" : "")")
     } catch {
         log("could not open \(interface.match): \(error) — is Input Monitoring granted to this terminal?")
     }
@@ -157,6 +180,9 @@ case "online":
         }
     }
     log("online for \(Int(seconds)) s — press keys and turn the knob. Ctrl-C to stop.")
+    try? await Task.sleep(for: .seconds(seconds))
+case "seize":
+    log("seized for \(Int(seconds)) s — press keys and turn the knob: the Mac should NOT react. Ctrl-C to stop.")
     try? await Task.sleep(for: .seconds(seconds))
 default:
     log("observing for \(Int(seconds)) s, sending nothing — press keys and turn the knob. Ctrl-C to stop.")
