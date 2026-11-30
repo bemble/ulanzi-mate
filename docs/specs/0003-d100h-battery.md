@@ -18,7 +18,7 @@ The D100H is wireless, and Ulanzi claims only about 2.5 hours of continuous rota
 ### Battery
 
 - When the D100H is connected, its row shows the battery percentage, e.g. "82 %", instead of "Connected".
-- The menu-bar dot uses the same colors as the VibeKey's: red when disconnected, orange below 15 %, yellow below 30 %, green otherwise.
+- The D100H's dot (in the menu bar and in its menu row) uses the same colors as the VibeKey's: gray when disconnected, red at 10 % or less, orange below 15 %, yellow below 30 %, green otherwise.
 - The level updates when the dial reports a change, or at least every 5 minutes while it is connected.
 - If the level can't be read (permission refused, or the service isn't available), the row shows "Connected" and the dot is green, exactly as today.
 - Charging state: shown only if the dial reports it. The standard Battery Service usually doesn't, so no charging indicator is expected.
@@ -48,7 +48,7 @@ Read-only. The app only reads the standard Battery and Device Information servic
 
 1. With the Bluetooth permission granted and a D100H connected, its row shows the same percentage macOS reports (`system_profiler SPBluetoothDataType`), within 5 s of the app starting.
 2. The D100H dot follows the battery colors (thresholds covered by tests).
-3. Disconnecting the D100H turns its row to "Not connected" and its dot red; reconnecting shows the battery again within 5 s.
+3. Disconnecting the D100H turns its row to "Not connected" and its dot gray; reconnecting shows the battery again within 5 s.
 4. The ⓘ tooltip shows the serial number, and the firmware version if available.
 5. Without the Bluetooth permission: the notice appears, the row shows "Connected", and nothing else changes. A VibeKey-only user is never asked for Bluetooth.
 6. The dial's buttons and knob behave exactly as before while the app runs.
