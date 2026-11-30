@@ -1,6 +1,6 @@
 ---
 spec: docs/specs/0004-vibekey-input-mapping.md
-status: todo
+status: in-progress
 ---
 
 # Plan 0004: VibeKey input mapping

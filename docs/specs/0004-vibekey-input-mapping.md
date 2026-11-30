@@ -1,5 +1,5 @@
 ---
-status: draft
+status: accepted
 plan: docs/plans/0004-vibekey-input-mapping.md
 ---
 
