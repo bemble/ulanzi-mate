@@ -15,7 +15,7 @@ A lightweight, native macOS companion app for Ulanzi controllers.
 
 There is no release yet. A Homebrew cask (`brew install --cask ulanzi-mate`) is planned.
 
-To build and run from source (macOS 14 or later):
+To build and run from source (macOS 15 or later):
 
 ```sh
 make bootstrap   # installs SwiftFormat and SwiftLint (needs Xcode)

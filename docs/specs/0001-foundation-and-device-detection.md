@@ -66,7 +66,7 @@ Clicking the menu-bar icon shows, top to bottom:
 
 - **Bundle identifier:** `app.ulanzimate`.
 - **Menu-bar icon:** SF Symbol `dial.medium` until there is a real icon.
-- **Minimum macOS:** 14 (Sonoma).
+- **Minimum macOS:** 15 (Sequoia). Raised from 14 on 2026-11-30 (user decision), so APIs such as `Mutex` can be used.
 
 ## Open questions
 

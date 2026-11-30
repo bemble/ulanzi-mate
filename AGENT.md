@@ -157,7 +157,7 @@ Principles:
 | -------------- | ------ |
 | Language       | Swift 6 (strict concurrency on) |
 | UI             | SwiftUI, AppKit interop when needed |
-| Min macOS      | 14 (Sonoma) |
+| Min macOS      | 15 (Sequoia) |
 | Build          | **SwiftPM only** (`Package.swift`), buildable with the Xcode Command Line Tools; Xcode is optional. No `.xcodeproj` is committed. `scripts/bundle-app.sh` assembles `Ulanzi Mate.app` from the built executable and `Bundle/`. See [ADR 0001](docs/adr/0001-swiftpm-only-build.md). |
 | Tests          | Swift Testing (`import Testing`) |
 | Format / lint  | SwiftFormat + SwiftLint (configs at repo root) |

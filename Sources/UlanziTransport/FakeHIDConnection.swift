@@ -1,11 +1,11 @@
-import os
+import Synchronization
 
 /// A ``HIDConnection`` for tests: records sent reports and lets the test
 /// inject input reports.
 public final class FakeHIDConnection: HIDConnection {
     public let inputReports: AsyncStream<HIDInputReport>
     private let continuation: AsyncStream<HIDInputReport>.Continuation
-    private let state = OSAllocatedUnfairLock(initialState: State())
+    private let state = Mutex(State())
 
     private struct State {
         var sent: [[UInt8]] = []
@@ -59,7 +59,7 @@ public final class FakeHIDConnection: HIDConnection {
 
 /// A ``HIDConnector`` that hands out ``FakeHIDConnection``s.
 public final class FakeHIDConnector: HIDConnector {
-    private let connections = OSAllocatedUnfairLock<[DiscoveredDevice.ID: FakeHIDConnection]>(initialState: [:])
+    private let connections = Mutex<[DiscoveredDevice.ID: FakeHIDConnection]>([:])
 
     public init() {}
 

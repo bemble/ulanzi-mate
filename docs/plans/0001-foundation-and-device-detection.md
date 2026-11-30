@@ -15,7 +15,7 @@ status: in-progress
 Constraints:
 - The machine has only the Xcode Command Line Tools (Swift 6.4, macOS 27). No `xcodebuild`. A probe confirmed that `swift build`, Swift Testing and a SwiftUI `MenuBarExtra` executable all work.
 - **Send nothing to devices.** Enumerate and observe only. Don't open devices with seize options.
-- Swift 6 language mode with strict concurrency, deployment target macOS 14.
+- Swift 6 language mode with strict concurrency, deployment target macOS 15 (raised from 14 on 2026-11-30).
 
 Device matching (from the device specs):
 

@@ -49,3 +49,4 @@ status: in-progress
 _(append-only, record discoveries during execution)_
 - 2026-11-30, steps 1–3: done. The spec's vectors are inline in the tests; no captured fixtures yet (those come from the step 5 probe and go in `Tests/UlanziProtocolTests/Fixtures/vibekey/`).
 - 2026-11-30, step 4: done, with a **deviation (internal):** instead of extending `DeviceDiscovery` to hand out `IOHIDDevice`s, a separate `HIDConnector` reopens an interface from the registry entry ID that discovery already reports (`IORegistryEntryIDMatching` → `IOHIDDeviceCreate`). Discovery stays observe-only and holds no device handles. `FakeHIDConnection` and `FakeHIDConnector` use `OSAllocatedUnfairLock` because `Mutex` needs macOS 15. The IOKit connection isn't exercised by automated tests; the step 5 probe exercises it on hardware.
+- 2026-11-30: minimum macOS raised to 15 (user decision); the fakes use `Mutex` again.
