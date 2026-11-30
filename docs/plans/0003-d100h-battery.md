@@ -44,3 +44,4 @@ _(append-only, record discoveries during execution)_
   - The D100H row shows "NN %", the dot follows the battery thresholds, and the ⓘ tooltip shows firmware and serial. Falls back to "Connected" / green with no data. Added `NSBluetoothAlwaysUsageDescription` to `Info.plist`.
   - 14 new tests; the suite is clean under `--sanitize=thread`.
 - 2026-11-30, step 6 (partial, user): the D100H row shows 100 % (criterion 1 ✅) and the ⓘ tooltip shows firmware and serial (criterion 4 ✅). The app logged `access granted` and `Matched Bluetooth device by PnP ID` within 50 ms of launch. Screenshot: the D100H dot is green. Still open: criterion 3 (disconnect → gray, reconnect → battery back), 5 (denied permission; hard to test without resetting TCC, may be accepted on code review + tests), 6 (buttons unchanged).
+- 2026-11-30, step 7 (partial): README (Bluetooth permission) and CHANGELOG updated. Spec and plan status will change once step 6 is complete.

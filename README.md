@@ -2,7 +2,7 @@
 
 A lightweight, native macOS companion app for Ulanzi controllers.
 
-> **Early development.** Ulanzi Mate shows which devices are connected and, for the VibeKey, its battery level. Your keys and knob keep working exactly as before. Customizing them comes next.
+> **Early development.** Ulanzi Mate shows which devices are connected and their battery level. Your keys and knob keep working exactly as before. Customizing them comes next.
 
 ## Supported devices
 
@@ -26,7 +26,10 @@ Ulanzi Mate lives in the menu bar (look for the dial icon); it has no Dock icon.
 
 ## Permissions
 
-Ulanzi Mate asks for **Input Monitoring** so it can read your Ulanzi devices. Grant it from the menu, or in *System Settings → Privacy & Security → Input Monitoring*.
+- **Input Monitoring**, so it can read your Ulanzi devices.
+- **Bluetooth**, only if you have a D100H, to read its battery level. It never changes the dial's settings.
+
+Grant them from the menu, or in *System Settings → Privacy & Security*.
 
 ## More
 
