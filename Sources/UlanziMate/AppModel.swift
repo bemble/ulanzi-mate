@@ -27,6 +27,9 @@ final class AppModel {
     private let openVibeKey: VibeKeyOpener
     private let knownDevicesStore: any KnownDevicesStore
     private let bluetooth: any BLEBatteryReader
+    /// Receives the VibeKey's composite interface, to override its controls.
+    private let input: InputController?
+    @ObservationIgnored private var vibeKeyInputIDs: [DiscoveredDevice.ID] = []
     @ObservationIgnored private var bluetoothTask: Task<Void, Never>?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Attached VibeKey interfaces, in attach order; the first one gets a session.
@@ -51,8 +54,10 @@ final class AppModel {
         permissionPollInterval: Duration = .seconds(2),
         knownDevicesStore: any KnownDevicesStore = InMemoryKnownDevicesStore(),
         bluetooth: any BLEBatteryReader = FakeBLEBatteryReader(),
+        input: InputController? = nil,
         openVibeKey: @escaping VibeKeyOpener
     ) {
+        self.input = input
         self.knownDevicesStore = knownDevicesStore
         self.bluetooth = bluetooth
         knownModels = knownDevicesStore.load()
@@ -66,7 +71,7 @@ final class AppModel {
     /// Starts watching devices and, while access is missing, the permission.
     func start() {
         guard tasks.isEmpty else { return }
-        let matches = Set(DeviceModel.allCases.map(\.hidMatch))
+        let matches = Set(DeviceModel.allCases.map(\.hidMatch) + [DeviceModel.vibeKeyInputMatch])
         let events = discovery.events(for: matches)
         tasks.append(Task { [weak self] in
             for await event in events {
@@ -85,6 +90,7 @@ final class AppModel {
         bluetoothTask?.cancel()
         bluetoothTask = nil
         closeVibeKey()
+        input?.stop()
     }
 
     func hostWillSleep() {
@@ -110,12 +116,15 @@ final class AppModel {
             }
         }
         switch event {
+        case let .attached(device) where device.match == DeviceModel.vibeKeyInputMatch:
+            vibeKeyInputIDs.append(device.id)
         case let .attached(device) where DeviceModel(match: device.match) == .vibeKey:
             if !vibeKeyIDs.contains(device.id) {
                 vibeKeyIDs.append(device.id)
             }
         case let .removed(id):
             vibeKeyIDs.removeAll { $0 == id }
+            vibeKeyInputIDs.removeAll { $0 == id }
             if vibeKey?.id == id {
                 closeVibeKey()
             }
@@ -123,6 +132,7 @@ final class AppModel {
             break
         }
         openVibeKeyIfNeeded()
+        input?.setVibeKeyInput(vibeKeyInputIDs.first)
     }
 
     // MARK: - D100H over Bluetooth

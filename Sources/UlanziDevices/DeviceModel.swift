@@ -32,6 +32,10 @@ public enum DeviceModel: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// The VibeKey's composite keyboard / mouse interface, which carries its
+    /// factory keystrokes and scrolling. Opened only to override controls (ADR 0002).
+    public static let vibeKeyInputMatch = HIDMatch(vendorID: 0xFFF1, productID: 0x00DD, usagePage: 0x000C, usage: 0x0001)
+
     /// The model whose detection interface is `match`, if any.
     public init?(match: HIDMatch) {
         guard let model = Self.allCases.first(where: { $0.hidMatch == match }) else { return nil }

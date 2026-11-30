@@ -25,7 +25,7 @@ let package = Package(
         .testTarget(name: "UlanziActionsTests", dependencies: ["UlanziActions", "UlanziTestSupport"]),
         .testTarget(
             name: "UlanziMateTests",
-            dependencies: ["UlanziMate", "UlanziDevices", "UlanziProtocol", "UlanziTransport", "UlanziTestSupport"]
+            dependencies: ["UlanziMate", "UlanziActions", "UlanziDevices", "UlanziProtocol", "UlanziTransport", "UlanziTestSupport"]
         )
     ],
     swiftLanguageModes: [.v6]

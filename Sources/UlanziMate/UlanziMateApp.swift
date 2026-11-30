@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UlanziActions
 import UlanziDevices
 import UlanziTransport
 
@@ -7,22 +8,31 @@ import UlanziTransport
 struct UlanziMateApp: App {
     /// The app struct is created once, so the model lives for the whole session.
     private let model: AppModel
+    private let input: InputController
 
     init() {
         let connector = IOKitHIDConnector()
+        let input = InputController(
+            store: MappingStore(url: MappingStore.defaultURL),
+            accessibility: SystemAccessibilityPermission(),
+            poster: CGEventPoster(),
+            openInput: { id in try connector.open(id, exclusive: true) }
+        )
         let model = AppModel(
             discovery: IOKitDeviceDiscovery(),
             permission: SystemInputMonitoringPermission(),
             knownDevicesStore: UserDefaultsKnownDevicesStore(),
             bluetooth: CoreBluetoothBatteryReader(),
+            input: input,
             openVibeKey: { id in
                 try VibeKeySession(connection: connector.open(id), clock: ContinuousClock())
             }
         )
         // Start now (not when the menu first opens) so the state is already correct.
         model.start()
-        SystemEvents.forward(to: model)
+        SystemEvents.forward(to: model, input: input)
         self.model = model
+        self.input = input
     }
 
     var body: some Scene {
@@ -40,9 +50,15 @@ struct UlanziMateApp: App {
 enum SystemEvents {
     private static var observers: [NSObjectProtocol] = []
 
-    static func forward(to model: AppModel) {
+    static func forward(to model: AppModel, input: InputController) {
         let workspace = NSWorkspace.shared.notificationCenter
+        input.setFrontmost(NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         observers = [
+            workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                let bundleID = app?.bundleIdentifier
+                MainActor.assumeIsolated { input.setFrontmost(bundleID) }
+            },
             workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { model.hostWillSleep() }
             },

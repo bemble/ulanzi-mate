@@ -30,7 +30,7 @@ struct InputPipelineTests {
         let pipeline = InputPipeline(mappings: mappings, factory: VibeKeyFactory.actions, poster: poster, clock: TestClock())
 
         await pipeline.handle(.step(.knobLeft))
-        await pipeline.setFrontmost("com.example")
+        pipeline.setFrontmost("com.example")
         await pipeline.handle(.step(.knobLeft))
         #expect(poster.posted == [.scroll(lines: -1)])
     }
