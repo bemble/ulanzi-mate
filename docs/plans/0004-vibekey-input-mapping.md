@@ -8,13 +8,13 @@ status: in-progress
 ## Context
 
 - Spec: [0004](../specs/0004-vibekey-input-mapping.md).
-- Device facts: [vibekey.md](../specs/devices/vibekey.md): the command channel (`0xFFFC`) reports every key and knob event without online mode; factory keystrokes come from the device's Consumer (`0x0C`) interfaces, which need Input Monitoring to open. Factory behavior as reported by the user: K1 hides the window, K2 Return, K3 Escape, knob scroll, knob press Backspace.
+- Device facts: [vibekey.md](../specs/devices/vibekey.md): factory behavior comes from one composite HID interface (K1 ⌘H, K2 Return, K3 Escape, knob press Backspace, knob wheel ±1 per step), which needs Input Monitoring to open. The command channel (`0xFFFC`) only reports K1 and the knob turn. Technique: [ADR 0002](../adr/0002-vibekey-input-override-by-seizing.md).
 - Builds on: `VibeKeySession` (input events), `AppModel`, `UlanziActions` (empty so far), `UlanziTestSupport` (`TestClock`).
 - [AGENT.md](../../AGENT.md): factory behavior must not break; exploratory device commands only behind the probe.
 
 ## Steps
 
-- [ ] 1. **Hardware investigation (gate).** Extend `ulanzi-probe`:
+- [x] 1. **Hardware investigation (gate).** Extend `ulanzi-probe`:
   a. `observe` with Input Monitoring granted to the terminal: record the raw reports on both `0x0C` interfaces for every control, to learn the exact factory keystrokes (K1!) and how scrolling is encoded.
   b. `seize`: open those interfaces with `kIOHIDOptionsTypeSeizeDevice`. Check with the user whether the factory keystrokes stop, and whether the command channel still reports events. Release on exit.
   c. `online`: check whether online mode stops the factory keystrokes.
@@ -23,8 +23,8 @@ status: in-progress
   Record everything in the device spec. Choose the technique in **ADR 0002**. **Stop and report** if no technique keeps Factory controls identical. — verify: findings recorded, ADR written, user confirmed observations
 - [ ] 2. **Mapping model** (`UlanziActions`): `Trigger` (10 cases), `Shortcut` (key code + modifiers, display string), `Behavior` (`.factory`, `.shortcut`, `.disabled`; app mappings also `.useGlobal`), `MappingSet` (global + per-bundle-ID), and a pure `resolve(trigger, frontmostBundleID)`. Tests for every resolution rule. — verify: `make check`
 - [ ] 3. **Storage**: versioned JSON (`schemaVersion: 1`) in `~/Library/Application Support/Ulanzi Mate/mappings.json`, atomic writes. A corrupt or newer file is renamed aside and defaults are used. Round-trip and corruption tests. — verify: `make check`
-- [ ] 4. **Gesture recognition**: turn `VibeKeyMessage.input` events into `Trigger`s: immediate press without a custom long press; press-on-release under 0.5 s or long press at 0.5 s otherwise; one knob trigger per down event. Pure, driven by `TestClock`. — verify: `make check`
-- [ ] 5. **Suppression and factory re-creation**, per ADR 0002. Only active while at least one trigger isn't Factory; fully released otherwise. — verify: `make check`; manual
+- [ ] 4. **Composite decoding and gesture recognition**: decode composite reports into control down/up events (ADR 0002), then turn them into `Trigger`s: immediate press without a custom long press; press-on-release under 0.5 s or long press at 0.5 s otherwise; one knob trigger per down event. Pure, driven by `TestClock`. — verify: `make check`
+- [ ] 5. **Suppression and factory re-creation**, per ADR 0002: seize the composite interface only while at least one trigger isn't Factory and Accessibility is granted; re-create Factory triggers with matching down/up timing. — verify: `make check`; manual
 - [ ] 6. **Shortcut sender**: post key down/up with `CGEvent` (Fn and media keys included), with an Accessibility check (`AXIsProcessTrusted` / `CGPreflightPostEventAccess`) and request. Behind a protocol, faked in tests. — verify: `make check`
 - [ ] 7. **Frontmost app**: track `NSWorkspace.didActivateApplicationNotification`; resolve at trigger time. — verify: `make check`
 - [ ] 8. **Settings window**: SwiftUI `Settings` scene (or `Window`), opened from the menu and ⌘,; device sidebar; profile picker with add/remove app; trigger table with behavior menu and a shortcut recorder. Row state as pure values with tests. — verify: `make check`; screenshot
@@ -47,3 +47,5 @@ status: in-progress
 ## Notes
 
 _(append-only, record discoveries during execution)_
+
+- 2026-11-30, step 1: captures recorded in vibekey.md. K1 is ⌘H. K2, K3 and the knob press never appear on the command channel, so the composite interface is the input source. `seize` silenced every control (user: "no reaction") while the probe kept receiving all reports. Online mode (1c) and event tap (1d) not tested: ruled out in ADR 0002 on the captured facts.

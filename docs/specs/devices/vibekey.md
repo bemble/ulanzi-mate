@@ -217,7 +217,23 @@ Report descriptor (decoded):
 | `2` | Mouse | buttons (5 bits + 3 padding), X (int8), Y (int8), **wheel** (int8), **AC Pan** (int8, consumer `0x238`) |
 | `3` | Keyboard | modifiers (8 bits, `E0`–`E7`), reserved byte, 6 key usages (`0x00`–`0xA4`); output: 5 LED bits |
 
-So the factory behavior is plain HID: the keys are **keyboard** reports and the knob scroll is a **mouse wheel** report. Which exact key or wheel value each control sends is to be captured (plan 0004, step 1).
+So the factory behavior is plain HID: the keys are **keyboard** reports and the knob scroll is a **mouse wheel** report.
+
+**confirmed** by capture on 2026-11-30 (`ulanzi-probe observe` and `seize`, no online mode):
+
+| Control | Composite report (down → up) | Command-channel event |
+| --- | --- | --- |
+| K1 | `03 08 00 00…` (⌘ alone), then `03 08 00 0B…` (⌘H) → `03 00 00 0B…` → `03 00 00 00…` | yes, `byte 2` `0x6F` |
+| K2 | `03 00 00 28…` (Return) → `03 00 00 00…` | **none** |
+| K3 | `03 00 00 29…` (Escape) → `03 00 00 00…` | **none** |
+| Knob press | `03 00 00 2A…` (Backspace) → `03 00 00 00…` | **none** |
+| Knob left, per step | `02 00 00 00 FF 00` (wheel −1) → `02 00 00 00 00 00` | yes, `byte 2` `0x73` |
+| Knob right, per step | `02 00 00 00 01 00` (wheel +1) → `02 00 00 00 00 00` | yes, `byte 2` `0x72` |
+
+- Only K1 and the knob turn report on the command channel; **K2, K3 and the knob press only exist as composite reports**. The composite interface is therefore the only complete input source.
+- A held key sends a single key-down report and a single key-up report when released (K2 held 3.7 s, K1 held 1.8 s); auto-repeat comes from macOS, not the device. Long press is measurable from the composite reports.
+- No consumer (report 1) or AC Pan values were seen.
+- Opening the composite interface **exclusively** (`kIOHIDOptionsTypeSeizeDevice`) still delivers every report to the app, and the command channel keeps working alongside it.
 
 ## Factory key behaviour
 
@@ -225,9 +241,9 @@ So the factory behavior is plain HID: the keys are **keyboard** reports and the 
 
 | Control | Label on the key | Effect on macOS |
 | --- | --- | --- |
-| K1 | microphone | Hides the front window (exact keystroke unknown; **assumed** ⌘H or a dictation/Fn key) |
+| K1 | microphone | ⌘H, hides the front app (**confirmed** by capture) |
 | K2 | check mark | Return |
-| K3 | cross | Escape (**assumed**, user's reading) |
+| K3 | cross | Escape (**confirmed** by capture) |
 | Knob turn | | Scroll |
 | Knob press | | Delete one character (Backspace) |
 

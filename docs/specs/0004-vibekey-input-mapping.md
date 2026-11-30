@@ -88,13 +88,8 @@ For long press, **Factory** means "no long-press behavior": the key acts as a pl
 8. The Settings window opens from the menu and ⌘, and lists the devices seen before.
 9. The resolution rules, long-press timing and file format are covered by tests.
 
-## Open questions
+## Decisions
 
-- **How to stop the factory keystroke of an overridden control?** Candidates, to test on hardware first:
-  1. Open the VibeKey's keyboard/media interface exclusively (seize), so macOS no longer receives it, and re-create factory behavior for controls left on Factory.
-  2. Switch the VibeKey to online mode, if that stops its factory keystrokes (untested so far).
-  3. Intercept the keystrokes in macOS (event tap), using the VibeKey's own key events on its command channel to recognize which keystrokes came from it.
-
-  The choice is recorded in an ADR. If none can keep Factory controls identical, this spec comes back for a decision.
-- **What exactly does K1 send?** "Hides the window" suggests ⌘H, but it needs confirming, since re-creating factory behavior requires the exact keystroke.
-- **Can knob scrolling be re-created faithfully** (speed, smoothness) if option 1 or 2 is used?
+- **Stopping factory keystrokes**: the app opens the VibeKey's keyboard/mouse interface exclusively, only while at least one trigger isn't Factory, and re-creates the factory behavior of the others. See [ADR 0002](../adr/0002-vibekey-input-override-by-seizing.md).
+- **K1** sends ⌘H (confirmed by capture).
+- **Knob scrolling** while overridden is re-created by the app; its feel is checked during manual verification.
