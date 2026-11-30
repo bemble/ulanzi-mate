@@ -14,7 +14,7 @@ let package = Package(
             dependencies: ["UlanziTransport", "UlanziProtocol", "UlanziDevices", "UlanziActions"]
         ),
         .testTarget(name: "UlanziDevicesTests", dependencies: ["UlanziDevices"]),
-        .testTarget(name: "UlanziTransportTests", dependencies: ["UlanziTransport"]),
+        .testTarget(name: "UlanziTransportTests", dependencies: ["UlanziTransport"])
     ],
     swiftLanguageModes: [.v6]
 )

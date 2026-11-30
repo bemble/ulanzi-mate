@@ -1,0 +1,14 @@
+included:
+  - Sources
+  - Tests
+  - Package.swift
+excluded:
+  - .build
+disabled_rules:
+  - trailing_comma
+  - opening_brace # conflicts with swiftformat's wrapping
+line_length:
+  warning: 140
+  error: 160
+identifier_name:
+  excluded: [id, ok]
