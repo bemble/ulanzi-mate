@@ -69,3 +69,4 @@ _(append-only, record discoveries during execution)_
 - 2026-11-30, step 8 (partial, by the agent): `make run` launches the app; a single process runs; a second `open` doesn't start another (criterion 9 ✅). The logs show the VibeKey dongle detected at launch (`Attached HIDMatch(vid: 0xFFF1, pid: 0xDD, usagePage: 0xFFFC…)`). Visual checks, hot-plug, the D100H and the permission flow are waiting for the user.
 - 2026-11-30, step 9: workflow written (`macos-15`, `make bootstrap`, `make check`, `make app`). **Not verified yet**: the branch hasn't been pushed. Tick step 9 once the PR run is green.
 - 2026-11-30, step 10: README (36 lines) and CHANGELOG added. The README doesn't link a license because the repo has none yet (decision for the user). Spec and plan statuses will be updated once step 8 is complete.
+- 2026-11-30, step 10: MIT license added (user decision); the README links to it.

@@ -33,4 +33,4 @@ Ulanzi Mate asks for **Input Monitoring** so it can read your Ulanzi devices. Gr
 - How the project works: [AGENT.md](AGENT.md)
 - Specs, plans and decisions: [docs/](docs/)
 
-Ulanzi Mate is an independent project and isn't affiliated with Ulanzi.
+Ulanzi Mate is an independent project and isn't affiliated with Ulanzi. Released under the [MIT License](LICENSE).
