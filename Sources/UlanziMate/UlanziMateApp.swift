@@ -13,6 +13,7 @@ struct UlanziMateApp: App {
         let model = AppModel(
             discovery: IOKitDeviceDiscovery(),
             permission: SystemInputMonitoringPermission(),
+            knownDevicesStore: UserDefaultsKnownDevicesStore(),
             openVibeKey: { id in
                 try VibeKeySession(connection: connector.open(id), clock: ContinuousClock())
             }
@@ -24,8 +25,10 @@ struct UlanziMateApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Ulanzi Mate", systemImage: "dial.medium") {
+        MenuBarExtra {
             MenuContent(model: model)
+        } label: {
+            MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
     }
@@ -49,5 +52,21 @@ enum SystemEvents {
                 MainActor.assumeIsolated { model.stop() }
             }
         ]
+    }
+}
+
+/// The menu-bar icon: the dial plus one status dot per known device.
+struct MenuBarLabel: View {
+    let model: AppModel
+
+    var body: some View {
+        let dots = model.indicatorDots
+        Image(nsImage: StatusIndicator.image(dots: dots.map(\.color)))
+            .accessibilityLabel(Self.accessibilityText(dots))
+    }
+
+    static func accessibilityText(_ dots: [(model: DeviceModel, color: IndicatorColor)]) -> String {
+        let parts = dots.map { "\($0.model.displayName): \($0.color.accessibilityName)" }
+        return (["Ulanzi Mate"] + parts).joined(separator: ", ")
     }
 }

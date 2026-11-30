@@ -11,6 +11,8 @@ final class AppModel {
     private(set) var permissionStatus: InputMonitoringStatus
     /// Status of the first connected VibeKey, if a session is open.
     private(set) var vibeKeyStatus: VibeKeyStatus?
+    /// Device models that have connected at least once, remembered across launches.
+    private(set) var knownModels: Set<DeviceModel>
 
     /// Opens a session to a discovered VibeKey command interface.
     typealias VibeKeyOpener = @Sendable (DiscoveredDevice.ID) throws -> any VibeKeyMonitor
@@ -19,6 +21,7 @@ final class AppModel {
     private let permission: any InputMonitoringPermission
     private let permissionPollInterval: Duration
     private let openVibeKey: VibeKeyOpener
+    private let knownDevicesStore: any KnownDevicesStore
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Attached VibeKey interfaces, in attach order; the first one gets a session.
     @ObservationIgnored private var vibeKeyIDs: [DiscoveredDevice.ID] = []
@@ -40,8 +43,11 @@ final class AppModel {
         discovery: any DeviceDiscovery,
         permission: any InputMonitoringPermission,
         permissionPollInterval: Duration = .seconds(2),
+        knownDevicesStore: any KnownDevicesStore = InMemoryKnownDevicesStore(),
         openVibeKey: @escaping VibeKeyOpener
     ) {
+        self.knownDevicesStore = knownDevicesStore
+        knownModels = knownDevicesStore.load()
         self.discovery = discovery
         self.permission = permission
         self.permissionPollInterval = permissionPollInterval
@@ -82,6 +88,10 @@ final class AppModel {
 
     private func handle(_ event: DiscoveryEvent) {
         devices.apply(event)
+        if case let .attached(device) = event, let model = DeviceModel(match: device.match), !knownModels.contains(model) {
+            knownModels.insert(model)
+            knownDevicesStore.save(knownModels)
+        }
         switch event {
         case let .attached(device) where DeviceModel(match: device.match) == .vibeKey:
             if !vibeKeyIDs.contains(device.id) {
@@ -139,6 +149,13 @@ final class AppModel {
     /// Number of connected units of `model`.
     func unitCount(for model: DeviceModel) -> Int {
         devices.unitCount(for: model.hidMatch)
+    }
+
+    /// One dot per known model, in menu order.
+    var indicatorDots: [(model: DeviceModel, color: IndicatorColor)] {
+        DeviceModel.allCases.filter(knownModels.contains).map { model in
+            (model, IndicatorColor.of(model: model, count: unitCount(for: model), vibeKey: vibeKeyStatus))
+        }
     }
 
     /// What the "Grant access…" button should do.
