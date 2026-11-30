@@ -33,6 +33,26 @@ Below the row, in smaller text: **firmware version** and **serial number**, once
 
 With several VibeKey dongles plugged in, the details show the first one only. Multi-device support comes later.
 
+### Menu-bar indicator
+
+*Added 2026-11-30 at the user's request.*
+
+Next to the dial icon in the menu bar, one small **colored dot per device**, stacked vertically, so device health is visible without opening the menu.
+
+- **Which devices:** every supported device model that has connected to this Mac at least once. The app remembers them across restarts. A model the user has never connected gets no dot. With no device ever seen, only the dial icon shows.
+- **Order:** top to bottom: VibeKey, then D100H (the menu's order).
+- **Colors:**
+
+| Color | Meaning |
+| --- | --- |
+| Red | Disconnected, or powered off |
+| Orange | Battery below 15 % |
+| Yellow | Battery below 30 % |
+| Green | Connected, battery 30 % or more, or battery unknown (the D100H never reports one) |
+
+- While a VibeKey is **asleep** (its status is the last known one), its dot keeps the color of the last known battery level.
+- The dots must stay readable in both light and dark menu bars. The dial icon follows the menu bar's normal (template) color.
+
 ### Staying in sync
 
 - Battery and status are read when the VibeKey connects or wakes up, then about **every 3 minutes** while it is in use.
@@ -73,6 +93,9 @@ When the app quits, it releases the VibeKey: the device returns to the state it 
 7. After quitting the app, the VibeKey behaves as if the app had never run.
 8. Corrupted or unexpected reports from the device never crash the app (covered by tests).
 9. The encryption and message formats pass the test vectors in [the VibeKey device spec](devices/vibekey.md).
+10. The menu bar shows one dot per device seen before, in the order above, with the colors from the table. A device never connected has no dot, and the dots survive an app restart.
+11. Unplugging or switching off a device turns its dot red within a few seconds; reconnecting turns it back.
+12. Battery thresholds: 29 % is yellow, 14 % is orange, 30 % is green (covered by tests).
 
 ## Resolved questions
 
