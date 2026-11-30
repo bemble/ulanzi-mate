@@ -71,3 +71,4 @@ _(append-only, record discoveries during execution)_
 - 2026-11-30, step 10: README (36 lines) and CHANGELOG added. The README doesn't link a license because the repo has none yet (decision for the user). Spec and plan statuses will be updated once step 8 is complete.
 - 2026-11-30, step 10: MIT license added (user decision); the README links to it.
 - 2026-11-30 (from plan 0002 probe): HID enumeration works without Input Monitoring, so the spec's "Waiting for permission" fallback isn't needed.
+- 2026-11-30 (from the plan 0002 manual run): a real D100H over Bluetooth LE was detected. macOS shows it as **one** HID device whose primary usage is Keyboard `0x01/0x06`; Consumer `0x0C/0x01` is a secondary usage pair. This confirms the step 5 deviation: primary-usage matching would have missed it. It's counted once (criterion 6 ✅ in the logs; the menu still needs checking).
