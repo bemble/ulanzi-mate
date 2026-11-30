@@ -70,3 +70,4 @@ _(append-only, record discoveries during execution)_
 - 2026-11-30, step 9: workflow written (`macos-15`, `make bootstrap`, `make check`, `make app`). **Not verified yet**: the branch hasn't been pushed. Tick step 9 once the PR run is green.
 - 2026-11-30, step 10: README (36 lines) and CHANGELOG added. The README doesn't link a license because the repo has none yet (decision for the user). Spec and plan statuses will be updated once step 8 is complete.
 - 2026-11-30, step 10: MIT license added (user decision); the README links to it.
+- 2026-11-30 (from plan 0002 probe): HID enumeration works without Input Monitoring, so the spec's "Waiting for permission" fallback isn't needed.

@@ -50,3 +50,7 @@ _(append-only, record discoveries during execution)_
 - 2026-11-30, steps 1–3: done. The spec's vectors are inline in the tests; no captured fixtures yet (those come from the step 5 probe and go in `Tests/UlanziProtocolTests/Fixtures/vibekey/`).
 - 2026-11-30, step 4: done, with a **deviation (internal):** instead of extending `DeviceDiscovery` to hand out `IOHIDDevice`s, a separate `HIDConnector` reopens an interface from the registry entry ID that discovery already reports (`IORegistryEntryIDMatching` → `IOHIDDeviceCreate`). Discovery stays observe-only and holds no device handles. `FakeHIDConnection` and `FakeHIDConnector` use `OSAllocatedUnfairLock` because `Mutex` needs macOS 15. The IOKit connection isn't exercised by automated tests; the step 5 probe exercises it on hardware.
 - 2026-11-30: minimum macOS raised to 15 (user decision); the fakes use `Mutex` again.
+- 2026-11-30, step 5 (agent runs, from a process **without** Input Monitoring):
+  - Discovery found both dongle interfaces (`0xFFFC` and `0x0C`): **enumeration works without Input Monitoring** (also answers spec 0001's open question).
+  - The `0xFFFC` command interface **opens without Input Monitoring**. The `0x0C` Consumer interface fails with `kIOReturnNotPermitted` (`-536870174`).
+  - `query` (four status queries, no online mode): **no response within 3 s**, and no input reports at all. Undecided between "queries need online mode" and "the VibeKey was off or asleep". Waiting for the user's runs with the device awake.
