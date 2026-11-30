@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UlanziDevices
 import UlanziTransport
 
 @main
@@ -7,12 +9,17 @@ struct UlanziMateApp: App {
     private let model: AppModel
 
     init() {
+        let connector = IOKitHIDConnector()
         let model = AppModel(
             discovery: IOKitDeviceDiscovery(),
-            permission: SystemInputMonitoringPermission()
+            permission: SystemInputMonitoringPermission(),
+            openVibeKey: { id in
+                try VibeKeySession(connection: connector.open(id), clock: ContinuousClock())
+            }
         )
         // Start now (not when the menu first opens) so the state is already correct.
         model.start()
+        SystemEvents.forward(to: model)
         self.model = model
     }
 
@@ -21,5 +28,26 @@ struct UlanziMateApp: App {
             MenuContent(model: model)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// Forwards Mac sleep, wake and quit to the model.
+@MainActor
+enum SystemEvents {
+    private static var observers: [NSObjectProtocol] = []
+
+    static func forward(to model: AppModel) {
+        let workspace = NSWorkspace.shared.notificationCenter
+        observers = [
+            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { model.hostWillSleep() }
+            },
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { model.hostDidWake() }
+            },
+            NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { model.stop() }
+            }
+        ]
     }
 }

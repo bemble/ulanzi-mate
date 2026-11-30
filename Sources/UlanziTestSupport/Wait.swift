@@ -5,7 +5,8 @@ import Testing
 public func waitUntil(
     timeout: Duration = .seconds(2),
     sourceLocation: SourceLocation = #_sourceLocation,
-    _ condition: @Sendable () async -> Bool
+    isolation _: isolated (any Actor)? = #isolation,
+    _ condition: () async -> Bool
 ) async {
     let deadline = ContinuousClock.now + timeout
     while await !condition() {
