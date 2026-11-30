@@ -12,3 +12,5 @@ line_length:
   error: 160
 identifier_name:
   excluded: [id, ok]
+type_name:
+  excluded: [ID] # conventional name for Identifiable.ID
