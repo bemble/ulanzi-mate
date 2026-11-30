@@ -27,8 +27,8 @@ status: in-progress
 - [x] 5. **Suppression and factory re-creation**, per ADR 0002: seize the composite interface only while at least one trigger isn't Factory and Accessibility is granted; re-create Factory triggers with matching down/up timing. — verify: `make check`; manual
 - [x] 6. **Shortcut sender**: post key down/up with `CGEvent` (Fn and media keys included), with an Accessibility check (`AXIsProcessTrusted` / `CGPreflightPostEventAccess`) and request. Behind a protocol, faked in tests. — verify: `make check`
 - [x] 7. **Frontmost app**: track `NSWorkspace.didActivateApplicationNotification`; resolve at trigger time. — verify: `make check`
-- [ ] 8. **Settings window**: SwiftUI `Settings` scene (or `Window`), opened from the menu and ⌘,; device sidebar; profile picker with add/remove app; trigger table with behavior menu and a shortcut recorder. Row state as pure values with tests. — verify: `make check`; screenshot
-- [ ] 9. **Wiring and permission notice**: connect session events → recognizer → resolver → sender / factory; Accessibility notice in menu and Settings. — verify: `make check`
+- [x] 8. **Settings window**: SwiftUI `Settings` scene (or `Window`), opened from the menu and ⌘,; device sidebar; profile picker with add/remove app; trigger table with behavior menu and a shortcut recorder. Row state as pure values with tests. — verify: `make check`; screenshot
+- [x] 9. **Wiring and permission notice**: connect session events → recognizer → resolver → sender / factory; Accessibility notice in menu and Settings. — verify: `make check`
 - [ ] 10. **Manual verification**: spec criteria 1–8 with the hardware. — verify: Notes filled in
 - [ ] 11. **Docs**: CHANGELOG, README (Accessibility permission, Settings), device spec; plan done, spec implemented. — verify: `make check`; README under 100 lines
 

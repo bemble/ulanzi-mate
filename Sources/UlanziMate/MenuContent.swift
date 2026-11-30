@@ -7,6 +7,8 @@ import UlanziTransport
 /// The window shown from the menu-bar icon.
 struct MenuContent: View {
     let model: AppModel
+    let input: InputController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -28,6 +30,13 @@ struct MenuContent: View {
                 Divider()
                 PermissionNotice(title: "Input Monitoring needed", grant: grantAccess)
             }
+            if input.needsAccessibility {
+                Divider()
+                PermissionNotice(title: "Accessibility needed to send VibeKey shortcuts") {
+                    input.requestAccessibility()
+                    SystemSettings.openAccessibility()
+                }
+            }
             if model.needsBluetoothAccess {
                 Divider()
                 PermissionNotice(title: "Bluetooth access needed for the D100H battery") {
@@ -36,6 +45,9 @@ struct MenuContent: View {
             }
 
             Divider()
+            Button("Settings…", action: showSettings)
+                .buttonStyle(.plain)
+                .keyboardShortcut(",")
             Button("About Ulanzi Mate", action: showAbout)
                 .buttonStyle(.plain)
             Button("Quit Ulanzi Mate") { NSApp.terminate(nil) }
@@ -44,13 +56,21 @@ struct MenuContent: View {
         }
         .padding(14)
         .frame(width: 260, alignment: .leading)
-        .onAppear { model.refreshPermission() }
+        .onAppear {
+            model.refreshPermission()
+            input.refreshAccessibility()
+        }
     }
 
     private func grantAccess() {
         if model.grantAccess() == .openSystemSettings {
             SystemSettings.openInputMonitoring()
         }
+    }
+
+    private func showSettings() {
+        openWindow(id: SettingsView.windowID)
+        NSApp.activate()
     }
 
     private func showAbout() {
@@ -176,6 +196,12 @@ struct PermissionNotice: View {
 enum SystemSettings {
     static func openInputMonitoring() {
         let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+        guard let url = URL(string: pane) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    static func openAccessibility() {
+        let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         guard let url = URL(string: pane) else { return }
         NSWorkspace.shared.open(url)
     }

@@ -37,11 +37,16 @@ struct UlanziMateApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent(model: model)
+            MenuContent(model: model, input: input)
         } label: {
             MenuBarLabel(model: model)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Ulanzi Mate Settings", id: SettingsView.windowID) {
+            SettingsView(model: model, input: input)
+        }
+        .windowResizability(.contentMinSize)
     }
 }
 
