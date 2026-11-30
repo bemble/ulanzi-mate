@@ -28,7 +28,7 @@ Everything below is **upstream** unless marked otherwise. Facts verified on our 
 | --- | --- | --- |
 | K1, K2, K3 keys | Input | Separate down and up events → short/long press possible |
 | Knob press | Input | Down and up events |
-| Knob rotate left / right | Input | One "down" event per step, no up event |
+| Knob rotate left / right | Input | One down/up pair per step (**confirmed**; upstream said a single event) |
 | LEDs (4 channels) | Output | Modes: auto (firmware-driven), solid, breathing, off |
 | Microphone on/off | Output + query | |
 | Microphone noise reduction | Output + query | Levels 0 (off) to 3 (high) |
@@ -139,8 +139,10 @@ Matches when `byte0 & 0x1F == 0x0B` and `byte1 == 0x10`.
 | `1` | K2 (middle key) | same |
 | `2` | K3 (bottom key) | same |
 | `3` | Knob press | same |
-| `4` | Knob rotate right | single event, treat as "down" |
-| `5` | Knob rotate left | single event, treat as "down" |
+| `4` | Knob rotate right | `byte 3`: 1 = down, 0 = up. One down/up pair (~5 ms apart) per detent: count steps on **down** only (**confirmed**) |
+| `5` | Knob rotate left | same |
+
+**confirmed:** input events arrive on the command interface **without online mode**. `byte 0` is `0x8B` (bit 7 set); `byte 2` changes with the control (`0x6F` for K1, `0x72` for knob right, `0x73` for knob left) and is otherwise not understood (**assumed** irrelevant).
 
 ### Notices
 
@@ -151,6 +153,22 @@ Matches when `byte0 & 0x1F == 0x0B` (and the message isn't an input event).
 | `0x0D` | Standby state | `byte 2 != 0` → entered standby |
 | `0x0B` | Device on/off | `byte 2 & 0x01` → device on. Arrives in rapid on/off pairs around power transitions. |
 | `0xF0` | Power-on | — |
+
+### Battery report (unsolicited)
+
+**confirmed** (2026-11-30): without any query and without online mode, the device sends this about every 10–30 s while it is on:
+
+```
+0B 7B B9 0E 00 3C 27 02 00 …
+```
+
+| Bytes | Meaning |
+| --- | --- |
+| `0 & 0x1F == 0x0B`, `1 == 0x7B` | Battery report |
+| `[2..3]` | millivolts, UInt16 LE (**confirmed:** 3769 mV, 6 mV below the queried 3775 mV and drifting down over the run) |
+| `[5]` | percent (**confirmed:** 60, the same as the query) |
+| `[4]` | **assumed:** charging flag (0 while on battery) |
+| `[6..7]` | unknown (`0x0227`/`0x0226`, slowly decreasing; maybe a raw ADC value or a temperature) |
 
 ### Query responses
 
@@ -187,7 +205,23 @@ serial 1  81 01 0B 11 07 01 33 36 37 37 36 30 35 00 00 00   "3677605"
 standby   81 01 2C 11 08 07 00 00 00 00 00 00 00 00 00 00   1800 s
 ```
 
+## Factory key behaviour
+
+**confirmed** by the user on 2026-11-30, with no app driving the device (firmware 4.4.2). These come from the device itself, on its standard HID interfaces, not from the command channel:
+
+| Control | Label on the key | Effect on macOS |
+| --- | --- | --- |
+| K1 | microphone | Hides the front window (exact keystroke unknown; **assumed** ⌘H or a dictation/Fn key) |
+| K2 | check mark | Return |
+| K3 | cross | Escape (**assumed**, user's reading) |
+| Knob turn | | Scroll |
+| Knob press | | Delete one character (Backspace) |
+
+Upstream's "defaults" (K1 Fn, K2 Return, K3 ⌘⌫, knob press ⌥⌘A) are that app's own choices, not the device's.
+
 ## Session lifecycle
+
+> **Ulanzi Mate doesn't use online mode** (decision in plan 0002, step 5): status queries, input events and battery reports all work without it, so the factory key behaviour is never touched. The upstream lifecycle below is kept for reference.
 
 The firmware has a host-online mode, which the host has to keep alive with heartbeats.
 

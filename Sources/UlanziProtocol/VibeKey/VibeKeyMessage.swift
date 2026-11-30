@@ -24,8 +24,10 @@ public struct VibeKeyBattery: Equatable, Sendable {
 /// See `docs/specs/devices/vibekey.md` › Device → host messages. Anything that
 /// doesn't match a documented layout parses to `nil`; parsing never traps.
 public enum VibeKeyMessage: Equatable, Sendable {
-    /// A key or knob event. Knob rotation only ever reports `isDown == true`.
+    /// A key or knob event. Each knob detent sends a down/up pair: count steps on `isDown` only.
     case input(VibeKeyControl, isDown: Bool)
+    /// Battery level the device sends on its own every 10–30 s.
+    case batteryReport(percent: Int, millivolts: Int)
     case standby(Bool)
     case power(isOn: Bool)
     case poweredOn
@@ -56,6 +58,9 @@ public enum VibeKeyMessage: Equatable, Sendable {
             self = .power(isOn: bytes[2] & 0x01 != 0)
         case 0xF0:
             self = .poweredOn
+        case 0x7B:
+            guard bytes.count >= 6 else { return nil }
+            self = .batteryReport(percent: min(Int(bytes[5]), 100), millivolts: Int(Self.uint16(bytes, at: 2)))
         default:
             return nil
         }
@@ -82,8 +87,7 @@ public enum VibeKeyMessage: Equatable, Sendable {
 
     private static func input(_ bytes: [UInt8]) -> Self? {
         guard bytes.count >= 5, let control = controls[bytes[4]] else { return nil }
-        let isRotation = control == .knobLeft || control == .knobRight
-        return .input(control, isDown: isRotation || bytes[3] == 1)
+        return .input(control, isDown: bytes[3] == 1)
     }
 
     private static func firmware(_ bytes: [UInt8]) -> Self? {

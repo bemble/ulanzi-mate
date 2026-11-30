@@ -45,8 +45,9 @@ struct VibeKeyMessageTests {
     }
 
     @Test func knobRotation() {
-        #expect(VibeKeyMessage(plaintext: plaintext([0: 0x0B, 1: 0x10, 4: 4])) == .input(.knobRight, isDown: true))
-        #expect(VibeKeyMessage(plaintext: plaintext([0: 0x0B, 1: 0x10, 4: 5])) == .input(.knobLeft, isDown: true))
+        #expect(VibeKeyMessage(plaintext: plaintext([0: 0x0B, 1: 0x10, 3: 1, 4: 4])) == .input(.knobRight, isDown: true))
+        #expect(VibeKeyMessage(plaintext: plaintext([0: 0x0B, 1: 0x10, 3: 0, 4: 4])) == .input(.knobRight, isDown: false))
+        #expect(VibeKeyMessage(plaintext: plaintext([0: 0x0B, 1: 0x10, 3: 1, 4: 5])) == .input(.knobLeft, isDown: true))
     }
 
     @Test func typeByteIsMaskedToLowFiveBits() {

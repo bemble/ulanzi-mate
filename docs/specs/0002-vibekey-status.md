@@ -74,9 +74,15 @@ When the app quits, it releases the VibeKey: the device returns to the state it 
 8. Corrupted or unexpected reports from the device never crash the app (covered by tests).
 9. The encryption and message formats pass the test vectors in [the VibeKey device spec](devices/vibekey.md).
 
+## Resolved questions
+
+Answered on hardware on 2026-11-30 (see plan 0002, step 5, and the device spec):
+
+- **Can status be read without online mode?** Yes. Battery, firmware, serial number and standby time are all answered, and the device also reports its battery on its own every 10–30 s. **The app never uses online mode.**
+- **Does online mode change the keys' behavior?** No longer relevant: the app doesn't use it, so the keys keep their factory behavior.
+- **What is the factory key behavior?** K1 hides the front window, K2 Return, K3 Escape, knob scrolls, knob press deletes a character. This comes from the device, not from upstream's choices.
+- **Where does the standby time come from?** It's read from the device (1800 s on our unit, not 300 s).
+
 ## Open questions
 
-- **Does online mode change the keys' behavior?** Upstream, the app emulates the key actions itself, which suggests the device may stop sending its own keystrokes in online mode. The first plan step checks this on hardware. If it does, this spec comes back for a decision before any code builds on it.
-- **Can status be read without online mode?** If battery queries work without it, the app could skip online mode entirely, which would be simpler and safer.
-- **What is the factory key behavior?** Upstream's defaults are K1 = Fn, K2 = Return, K3 = ⌘⌫, knob = scroll, knob press = ⌥⌘A. We don't know whether these come from the device or are upstream's own choices.
-- **Where does the standby time come from?** Read from the device (preferred) or assumed to be 300 s.
+- Does the device send on/off and standby notices without online mode? If not, "Powered off" is inferred from queries going unanswered. To check in the plan's manual verification.
