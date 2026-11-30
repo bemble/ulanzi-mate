@@ -76,3 +76,4 @@ _(append-only, record discoveries during execution)_
 - 2026-11-30, step 10 (partial, user): the VibeKey row shows 60 % and the serial number (criterion 1 ✅ for battery and serial).
 - 2026-11-30, step 9 amended (user request): firmware and serial number moved from a second line into the tooltip of an ⓘ icon at the end of the VibeKey row (`DeviceRowState.info`, one item per line).
 - 2026-11-30, step 9b amended (user request): one color rule for both places. Gray = disconnected or off, red = ≤ 10 %, orange = 11–14 %, yellow = 15–29 %, green otherwise. The menu row's dot now uses the same `IndicatorColor` (`DeviceRowState.dot`), tested to always match the menu-bar dot.
+- 2026-11-30, step 9b amended again (user request): thresholds are now red ≤ 10 %, orange ≤ 20 %, yellow ≤ 30 %, green > 30 % or unknown.

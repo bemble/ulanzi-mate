@@ -25,8 +25,8 @@ struct IndicatorColorTests {
     }
 
     @Test(arguments: [
-        (100, IndicatorColor.green), (30, .green), (29, .yellow), (15, .yellow),
-        (14, .orange), (11, .orange), (10, .red), (0, .red),
+        (100, IndicatorColor.green), (31, .green), (30, .yellow), (21, .yellow),
+        (20, .orange), (11, .orange), (10, .red), (0, .red),
     ])
     func batteryThresholds(percent: Int, color: IndicatorColor) {
         #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(percent: percent)) == color)
@@ -39,7 +39,7 @@ struct IndicatorColorTests {
     }
 
     @Test func staleKeepsBatteryColor() {
-        #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(percent: 20, stale: true)) == .yellow)
+        #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(percent: 25, stale: true)) == .yellow)
     }
 
     @Test func rowDotMatchesMenuBarDot() {
@@ -121,7 +121,7 @@ struct KnownDevicesTests {
 
     @Test func accessibilityText() {
         let text = MenuBarLabel.accessibilityText([(.vibeKey, .yellow), (.d100h, .gray)])
-        #expect(text == "Ulanzi Mate, VibeKey: battery below 30 %, D100H: off or disconnected")
+        #expect(text == "Ulanzi Mate, VibeKey: battery 30 % or less, D100H: off or disconnected")
     }
 }
 

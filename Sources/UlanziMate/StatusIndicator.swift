@@ -21,10 +21,10 @@ enum IndicatorColor: Equatable {
         if percent <= 10 {
             return .red
         }
-        if percent < 15 {
+        if percent <= 20 {
             return .orange
         }
-        if percent < 30 {
+        if percent <= 30 {
             return .yellow
         }
         return .green
@@ -44,8 +44,8 @@ enum IndicatorColor: Equatable {
         switch self {
         case .gray: "off or disconnected"
         case .red: "battery 10 % or less"
-        case .orange: "battery below 15 %"
-        case .yellow: "battery below 30 %"
+        case .orange: "battery 20 % or less"
+        case .yellow: "battery 30 % or less"
         case .green: "OK"
         }
     }
