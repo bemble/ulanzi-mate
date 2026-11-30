@@ -182,6 +182,16 @@ make check       # lint + build + test — must pass before every commit
 make release VERSION=x.y.z   # build, sign, notarize, package (maintainers only)
 ```
 
+Developer tools (never bundled into the app):
+
+```sh
+swift run ulanzi-probe observe [seconds]   # print what the VibeKey sends; sends nothing
+swift run ulanzi-probe query               # send status queries only (no online mode)
+swift run ulanzi-probe online [seconds]    # online mode + heartbeat; returns to offline on exit
+```
+
+The terminal running the probe needs Input Monitoring.
+
 Hardware-dependent tests are tagged `.hardware` and skipped by default; run with `make test-hardware` when a device is attached.
 
 ## Coding standards
