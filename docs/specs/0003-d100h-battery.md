@@ -18,7 +18,7 @@ The D100H is wireless, and Ulanzi claims only about 2.5 hours of continuous rota
 ### Battery
 
 - When the D100H is connected, its row shows the battery percentage, e.g. "82 %", instead of "Connected".
-- The D100H's dot (in the menu bar and in its menu row) uses the same colors as the VibeKey's: gray when disconnected, red at 10 % or less, orange below 15 %, yellow below 30 %, green otherwise.
+- The D100H's dot (in the menu bar and in its menu row) uses the same colors as the VibeKey's: gray when disconnected, red at 10 % or less, orange at 20 % or less, yellow at 30 % or less, green otherwise.
 - The level updates when the dial reports a change, or at least every 5 minutes while it is connected.
 - If the level can't be read (permission refused, or the service isn't available), the row shows "Connected" and the dot is green, exactly as today.
 - Charging state: shown only if the dial reports it. The standard Battery Service usually doesn't, so no charging indicator is expected.
