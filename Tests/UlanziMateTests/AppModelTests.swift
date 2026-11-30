@@ -247,7 +247,7 @@ struct DeviceRowStateTests {
 
     @Test func notConnected() {
         #expect(DeviceRowState(model: .vibeKey, count: 0, vibeKey: nil).status == "Not connected")
-        #expect(DeviceRowState(model: .vibeKey, count: 0, vibeKey: nil).isConnected == false)
+        #expect(DeviceRowState(model: .vibeKey, count: 0, vibeKey: nil).dot == .gray)
     }
 
     @Test func connectedWithoutSession() {

@@ -45,11 +45,13 @@ Next to the dial icon in the menu bar, one small **colored dot per device**, sta
 
 | Color | Meaning |
 | --- | --- |
-| Red | Disconnected, or powered off |
-| Orange | Battery below 15 % |
+| Gray | Disconnected, or powered off |
+| Red | Battery 10 % or less |
+| Orange | Battery below 15 % (11–14 %) |
 | Yellow | Battery below 30 % |
 | Green | Connected, battery 30 % or more, or battery unknown (the D100H never reports one) |
 
+- **The same dot, with the same color, starts each device row in the menu**, so the menu bar and the menu always agree. *(Colors and this rule changed 2026-11-30 at the user's request: gray replaces red for disconnected/off, and red now means ≤ 10 %.)*
 - While a VibeKey is **asleep** (its status is the last known one), its dot keeps the color of the last known battery level.
 - The dots must stay readable in both light and dark menu bars. The dial icon follows the menu bar's normal (template) color.
 
@@ -94,8 +96,8 @@ When the app quits, it releases the VibeKey: the device returns to the state it 
 8. Corrupted or unexpected reports from the device never crash the app (covered by tests).
 9. The encryption and message formats pass the test vectors in [the VibeKey device spec](devices/vibekey.md).
 10. The menu bar shows one dot per device seen before, in the order above, with the colors from the table. A device never connected has no dot, and the dots survive an app restart.
-11. Unplugging or switching off a device turns its dot red within a few seconds; reconnecting turns it back.
-12. Battery thresholds: 29 % is yellow, 14 % is orange, 30 % is green (covered by tests).
+11. Unplugging or switching off a device turns its dot gray (in the menu bar and in the menu) within a few seconds; reconnecting turns it back.
+12. Battery thresholds: 30 % is green, 29 % and 15 % are yellow, 14 % and 11 % are orange, 10 % is red (covered by tests). The menu row's dot is always the same color as the menu-bar dot (covered by tests).
 
 ## Resolved questions
 

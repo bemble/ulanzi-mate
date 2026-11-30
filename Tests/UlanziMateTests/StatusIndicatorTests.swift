@@ -15,16 +15,19 @@ private func vibeKey(power: VibeKeyStatus.Power = .on, percent: Int? = nil, stal
 }
 
 struct IndicatorColorTests {
-    @Test func disconnectedIsRed() {
-        #expect(IndicatorColor.of(model: .vibeKey, count: 0, vibeKey: nil) == .red)
-        #expect(IndicatorColor.of(model: .d100h, count: 0, vibeKey: nil) == .red)
+    @Test func disconnectedIsGray() {
+        #expect(IndicatorColor.of(model: .vibeKey, count: 0, vibeKey: nil) == .gray)
+        #expect(IndicatorColor.of(model: .d100h, count: 0, vibeKey: nil) == .gray)
     }
 
-    @Test func poweredOffIsRed() {
-        #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(power: .off, percent: 80)) == .red)
+    @Test func poweredOffIsGray() {
+        #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(power: .off, percent: 80)) == .gray)
     }
 
-    @Test(arguments: [(100, IndicatorColor.green), (30, .green), (29, .yellow), (15, .yellow), (14, .orange), (0, .orange)])
+    @Test(arguments: [
+        (100, IndicatorColor.green), (30, .green), (29, .yellow), (15, .yellow),
+        (14, .orange), (11, .orange), (10, .red), (0, .red),
+    ])
     func batteryThresholds(percent: Int, color: IndicatorColor) {
         #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(percent: percent)) == color)
     }
@@ -37,6 +40,15 @@ struct IndicatorColorTests {
 
     @Test func staleKeepsBatteryColor() {
         #expect(IndicatorColor.of(model: .vibeKey, count: 1, vibeKey: vibeKey(percent: 20, stale: true)) == .yellow)
+    }
+
+    @Test func rowDotMatchesMenuBarDot() {
+        for count in [0, 1] {
+            for status in [nil, vibeKey(percent: 5), vibeKey(percent: 50), vibeKey(power: .off)] as [VibeKeyStatus?] {
+                let row = DeviceRowState(model: .vibeKey, count: count, vibeKey: status)
+                #expect(row.dot == IndicatorColor.of(model: .vibeKey, count: count, vibeKey: status))
+            }
+        }
     }
 
     @Test func d100hIgnoresVibeKeyBattery() {
@@ -62,7 +74,7 @@ struct StatusIndicatorImageTests {
     }
 
     @Test func imageIsNotTemplate() {
-        let image = StatusIndicator.image(dots: [.green, .red])
+        let image = StatusIndicator.image(dots: [.green, .gray])
         #expect(!image.isTemplate)
         #expect(image.size == StatusIndicator.size(dotCount: 2))
     }
@@ -96,19 +108,19 @@ struct KnownDevicesTests {
         #expect(store.stored == [.d100h])
 
         discovery.send(.removed(.init(1)))
-        await waitUntil { app.indicatorDots.first?.color == .red }
-        #expect(app.indicatorDots.count == 1, "a known device keeps its dot, red, when it goes away")
+        await waitUntil { app.indicatorDots.first?.color == .gray }
+        #expect(app.indicatorDots.count == 1, "a known device keeps its dot, gray, when it goes away")
         app.stop()
     }
 
     @Test func knownModelsSurviveARestartInMenuOrder() {
         let app = model(store: InMemoryKnownDevicesStore([.d100h, .vibeKey]), discovery: FakeDeviceDiscovery())
         #expect(app.indicatorDots.map(\.model) == [.vibeKey, .d100h])
-        #expect(app.indicatorDots.map(\.color) == [.red, .red])
+        #expect(app.indicatorDots.map(\.color) == [.gray, .gray])
     }
 
     @Test func accessibilityText() {
-        let text = MenuBarLabel.accessibilityText([(.vibeKey, .yellow), (.d100h, .red)])
+        let text = MenuBarLabel.accessibilityText([(.vibeKey, .yellow), (.d100h, .gray)])
         #expect(text == "Ulanzi Mate, VibeKey: battery below 30 %, D100H: off or disconnected")
     }
 }

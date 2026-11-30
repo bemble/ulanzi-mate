@@ -54,28 +54,30 @@ struct MenuContent: View {
 /// What a device row shows. Pure, so it can be tested without a UI.
 struct DeviceRowState: Equatable {
     var status: String
-    var isConnected: Bool
+    /// Same color as the device's dot in the menu bar.
+    var dot: IndicatorColor
     /// The value is the last known one (device asleep or silent).
     var isStale = false
     var isCharging = false
     /// Shown in the tooltip of an info icon at the end of the row (firmware, serial number).
     var info: String?
 
-    init(status: String, isConnected: Bool, isStale: Bool = false, isCharging: Bool = false, info: String? = nil) {
+    init(status: String, dot: IndicatorColor, isStale: Bool = false, isCharging: Bool = false, info: String? = nil) {
         self.status = status
-        self.isConnected = isConnected
+        self.dot = dot
         self.isStale = isStale
         self.isCharging = isCharging
         self.info = info
     }
 
     init(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?) {
+        let dot = IndicatorColor.of(model: model, count: count, vibeKey: vibeKey)
         guard count > 0 else {
-            self.init(status: DeviceRowState.connection(0), isConnected: false)
+            self.init(status: DeviceRowState.connection(0), dot: dot)
             return
         }
         guard model == .vibeKey, let vibeKey else {
-            self.init(status: DeviceRowState.connection(count), isConnected: true)
+            self.init(status: DeviceRowState.connection(count), dot: dot)
             return
         }
         let details = [vibeKey.firmware.map { "Firmware \($0)" }, vibeKey.serialNumber.map { "Serial number \($0)" }]
@@ -84,13 +86,13 @@ struct DeviceRowState: Equatable {
 
         switch vibeKey.power {
         case .off:
-            self.init(status: "Powered off", isConnected: true, info: info)
+            self.init(status: "Powered off", dot: dot, info: info)
         case .unknown:
-            self.init(status: DeviceRowState.connection(count), isConnected: true, info: info)
+            self.init(status: DeviceRowState.connection(count), dot: dot, info: info)
         case .on:
             let status = vibeKey.battery.map(Self.battery) ?? DeviceRowState.connection(count)
             let isCharging = vibeKey.battery.map { $0.isCharging && !$0.isFullyCharged } ?? false
-            self.init(status: status, isConnected: true, isStale: vibeKey.isStale, isCharging: isCharging, info: info)
+            self.init(status: status, dot: dot, isStale: vibeKey.isStale, isCharging: isCharging, info: info)
         }
     }
 
@@ -119,7 +121,7 @@ struct DeviceRow: View {
         HStack {
             Image(systemName: "circle.fill")
                 .font(.system(size: 8))
-                .foregroundStyle(state.isConnected ? .green : .secondary)
+                .foregroundStyle(Color(nsColor: state.dot.nsColor))
             Text(name)
             Spacer()
             if state.isCharging {

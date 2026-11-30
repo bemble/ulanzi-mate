@@ -1,18 +1,26 @@
 import AppKit
 import UlanziDevices
 
-/// The color of one device's dot in the menu bar (spec 0002 › Menu-bar indicator).
+/// The color of a device's status dot, used both in the menu bar and in the
+/// menu rows (spec 0002 › Menu-bar indicator).
 enum IndicatorColor: Equatable {
-    case red, orange, yellow, green
+    case gray, red, orange, yellow, green
 
     static func of(model: DeviceModel, count: Int, vibeKey: VibeKeyStatus?) -> Self {
-        guard count > 0 else { return .red }
+        guard count > 0 else { return .gray }
         guard model == .vibeKey, let vibeKey else { return .green }
         if vibeKey.power == .off {
-            return .red
+            return .gray
         }
         // Stale (asleep) keeps the last known battery color.
         guard let percent = vibeKey.battery?.percent else { return .green }
+        return of(batteryPercent: percent)
+    }
+
+    static func of(batteryPercent percent: Int) -> Self {
+        if percent <= 10 {
+            return .red
+        }
         if percent < 15 {
             return .orange
         }
@@ -24,6 +32,7 @@ enum IndicatorColor: Equatable {
 
     var nsColor: NSColor {
         switch self {
+        case .gray: .systemGray
         case .red: .systemRed
         case .orange: .systemOrange
         case .yellow: .systemYellow
@@ -33,7 +42,8 @@ enum IndicatorColor: Equatable {
 
     var accessibilityName: String {
         switch self {
-        case .red: "off or disconnected"
+        case .gray: "off or disconnected"
+        case .red: "battery 10 % or less"
         case .orange: "battery below 15 %"
         case .yellow: "battery below 30 %"
         case .green: "OK"
