@@ -20,7 +20,7 @@ Unlike the D100H, the VibeKey has a **vendor command channel**: the host can rea
 | **upstream** | Implemented and exercised in the source project on real hardware, but not yet re-verified by us. |
 | **assumed** | Inferred or unclear; must be verified before we rely on it. |
 
-Everything below is **upstream** unless marked otherwise. Nothing is **confirmed** yet.
+Everything below is **upstream** unless marked otherwise. Facts verified on our own unit are marked **confirmed** (unit: AU05, firmware 4.4.2, macOS 27).
 
 ## Capabilities
 
@@ -165,6 +165,27 @@ Responses mirror the query header with bit 7 set on byte 0 (`0x81 …`).
 | `81 01 2A`, `byte3 & 0x11 == 0x11` | Mic enabled | `[4]` ≠ 0 |
 | `81 04 04` | Firmware version | `[10].[11].[12]` = major.minor.patch |
 | `81 01 0B` | Serial number chunk | `[4]` chunk length, `[5]` segment index, `[6…]` ASCII. Join segments in index order; reject non-printable chunks. |
+
+## Confirmed observations
+
+From `ulanzi-probe` on 2026-11-30 (AU05, firmware 4.4.2, dongle at location `0x8320000`):
+
+- **confirmed:** the HID identity above (VID `0xFFF1`, PID `0x00DD`, command interface `0xFFFC/0x01`, Consumer interface `0x0C/0x01`). The dongle stays enumerated while the VibeKey is off.
+- **confirmed:** the command interface can be opened and written **without Input Monitoring**. The Consumer interface needs it (`kIOReturnNotPermitted` otherwise).
+- **confirmed:** the encryption, framing and query layouts for battery, firmware, serial and standby timeout. Responses arrive about 5–20 ms after each query.
+- **confirmed:** **status queries are answered without software online mode.** With the VibeKey off or asleep, queries get no answer at all (no error either).
+- **confirmed:** serial-number chunks may be sent **several times** (each segment was received 2–3 times); assembly must be idempotent.
+- **confirmed:** the standby timeout on this unit read **1800 s**, so the 300 s "factory default" isn't universal. Read it from the device.
+
+Captured plaintexts (first 16 bytes):
+
+```
+battery   81 01 02 11 BF 0E 3C 00 2A 02 00 00 00 00 00 00   3775 mV, 60 %, not charging
+firmware  81 04 04 11 41 00 00 28 28 01 04 04 02 26 08 13   4.4.2
+serial 0  81 01 0B 11 0A 00 43 34 44 33 35 49 30 31 38 55   "C4D35I018U"
+serial 1  81 01 0B 11 07 01 33 36 37 37 36 30 35 00 00 00   "3677605"
+standby   81 01 2C 11 08 07 00 00 00 00 00 00 00 00 00 00   1800 s
+```
 
 ## Session lifecycle
 
