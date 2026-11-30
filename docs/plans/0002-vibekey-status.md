@@ -1,0 +1,49 @@
+---
+spec: docs/specs/0002-vibekey-status.md
+status: todo
+---
+
+# Plan 0002: VibeKey status
+
+## Context
+
+- Spec: [0002](../specs/0002-vibekey-status.md). Read-only status, no settings changes.
+- Protocol reference: [docs/specs/devices/vibekey.md](../specs/devices/vibekey.md). Use **only** the commands it documents. This spec needs: software online/offline, heartbeat, and the queries for battery, firmware, serial and standby timeout. Nothing else is sent.
+- Builds on plan 0001: `HIDMatch`, `DeviceDiscovery`, `AppModel`, `MenuContent`.
+- [AGENT.md](../../AGENT.md): protocol code is pure (`UlanziProtocol/VibeKey/`), behaviour lives in `UlanziDevices/VibeKey/`, fixtures in `Tests/UlanziProtocolTests/Fixtures/vibekey/`. Treat device input as untrusted.
+- A VibeKey dongle (AU05) is attached to the development Mac: `hidutil` shows interfaces `0xFFFC/0x01` (commands) and `0x0C/0x01` (Consumer, the wake signal) at location `0x8320000`.
+
+## Steps
+
+- [ ] 1. **TEA codec.** Add `UlanziProtocol/VibeKey/TEA.swift`: encrypt and decrypt whole 8-byte blocks, 32 rounds, the key and delta from the spec, little-endian words. Throw on lengths that aren't a multiple of 8. Tests: both spec test vectors, round-trip of random 64-byte buffers, invalid lengths. Add a `UlanziProtocolTests` target. — verify: `make check`
+- [ ] 2. **Framing.** Add `VibeKeyFrame`: `outputReport(plaintext:)` (pad to 64 bytes, encrypt, then `[0x55] + 63 bytes`) and `plaintext(fromInputReport:hasReportID:)` (strip the ID if present, decrypt whole blocks). Test the heartbeat round trip and short or odd-length inputs (error, no crash). — verify: `make check`
+- [ ] 3. **Messages.** Add a `VibeKeyCommand` enum limited to `softwareOnline(Bool)`, `heartbeat`, `queryBattery`, `queryFirmware`, `querySerial` and `queryStandbyTimeout`, with `plaintext` bytes exactly as in the spec tables. Add a `VibeKeyMessage` parser for input events, notices, and the battery, firmware, serial-chunk and standby responses. It mirrors the spec's matching rules (`byte0 & 0x1F`, bounds checks) and returns `nil` for anything else. Fixture tests: one per command (bytes from the spec) and one per message kind, plus truncated and garbage inputs. — files: `Sources/UlanziProtocol/VibeKey/*`, `Tests/UlanziProtocolTests/*` — verify: `make check`
+- [ ] 4. **HID connection.** In `UlanziTransport`, add a `HIDConnection` protocol (`inputReports: AsyncStream<[UInt8]>`, `send(report:reportID:) throws`, `close()`) and `IOKitHIDConnection`, which opens a discovered device **without seizing it** (`kIOHIDOptionsTypeNone`), registers an input-report callback with a buffer sized from `kIOHIDMaxInputReportSizeKey`, and sends with `IOHIDDeviceSetReport(kIOHIDReportTypeOutput)`. Extend `DeviceDiscovery` so the app can open the `IOHIDDevice` behind a `DiscoveredDevice` (keep a handle in the session). Add `FakeHIDConnection` for tests. — verify: `make check`
+- [ ] 5. **Hardware investigation (gate).** Add a debug-only executable target `ulanzi-probe`. It is never bundled into the app; record it in AGENT.md under Commands as a dev tool. Commands: `observe` (open the VibeKey, print decrypted input; send nothing), `query` (send only the battery, firmware and serial queries, **without** online mode, then print the responses), and `online` (send offline → online → heartbeat every 0.8 s, print everything; offline on Ctrl-C). With the user, answer and record in Notes and in the device spec (promote to **confirmed** where applicable):
+  a. In `observe`, what do key and knob presses produce on the Mac (keystrokes in a text field, events on the vendor channel)?
+  b. Does `query` get answers without online mode?
+  c. In `online`, do the keys still produce their factory keystrokes, or only vendor events?
+  d. Are status notices (on/off, standby) sent without online mode?
+
+  **Stop and report to the user** if (c) shows the factory keystrokes stop in online mode **and** (b) shows queries need online mode: the spec then needs a decision. Otherwise, write down which mode the session will use (prefer no online mode if (b) works). — verify: findings recorded; user confirmed the observations on hardware
+- [ ] 6. **Test clock.** Add a minimal `TestClock: Clock` in a test-support target (`UlanziTestSupport`) to drive timers by hand. Production code takes `any Clock<Duration>`. — verify: `make check`
+- [ ] 7. **VibeKey session.** In `UlanziDevices/VibeKey/`, add `VibeKeySession` (an actor): it owns a `HIDConnection` and a clock, and publishes `VibeKeyStatus` (power on/off, battery, charging, fully charged, firmware, serial, standby flag, last-updated time) through an `AsyncStream`. It implements the mode chosen in step 5: the handshake if needed, queries 25 ms apart, a 0.8 s heartbeat only in online mode, battery polling every 180 s, power saving after the standby timeout without input or on host sleep (traffic stops; offline is sent if online mode is used), resume on input or Consumer wake, and release on `close()`. Host sleep and wake come in as method calls (`hostWillSleep()` / `hostDidWake()`), so the session doesn't depend on AppKit. Tests with `FakeHIDConnection` + `TestClock`: handshake bytes, heartbeat cadence, no traffic after the standby timeout, resume on a key event, sleep and wake, serial chunk assembly, malformed reports ignored. — verify: `make check`
+- [ ] 8. **App wiring.** `AppModel` opens a `VibeKeySession` for the first VibeKey discovered and closes it on removal. Forward `NSWorkspace.willSleepNotification` and `didWakeNotification`. Send release on `NSApplication.willTerminateNotification` (bounded wait, ≤ 200 ms). Extend the `AppModel` tests with a fake session factory. — verify: `make check`
+- [ ] 9. **Menu.** Update the VibeKey row and the details exactly as in the spec table (powered off, battery %, charging, charged, stale while asleep, firmware and serial). Add the row text as pure functions with tests, like `DeviceRow.status(for:)`. — verify: `make check`
+- [ ] 10. **Manual verification.** With the user and the hardware, go through spec acceptance criteria 1–7. Check traffic with `log stream --predicate 'subsystem == "app.ulanzimate"'` (log every send at debug level, with the command name only and no payload bytes). Record the results in Notes. — verify: Notes filled in
+- [ ] 11. **Docs.** Update the CHANGELOG (`Unreleased`), the README's supported-devices or feature line if it changed, and the device spec labels. Set the plan to done and the spec to implemented. — verify: `make check`; README stays under 100 lines
+
+## Done when
+
+| Spec criterion | Covered by |
+| --- | --- |
+| 1–3 status shown, on/off, charging | session tests (step 7) + manual step 10 |
+| 4–5 power saving, Mac sleep | session tests with `TestClock` (step 7) + logs in step 10 |
+| 6 keys unchanged | hardware gate (step 5) + manual step 10 |
+| 7 released on quit | session test (step 7) + manual step 10 |
+| 8 malformed reports | parser and framing tests (steps 2–3), session test (step 7) |
+| 9 test vectors | steps 1–3 |
+
+## Notes
+
+_(append-only, record discoveries during execution)_
