@@ -1,0 +1,57 @@
+---
+spec: docs/specs/0001-foundation-and-device-detection.md
+status: todo
+---
+
+# Plan 0001: Foundation and device detection
+
+## Context
+
+- Spec: [0001](../specs/0001-foundation-and-device-detection.md). Implement only what it describes.
+- [AGENT.md](../../AGENT.md): architecture, tooling, commands, rules.
+- [ADR 0001](../adr/0001-swiftpm-only-build.md): SwiftPM only, no `.xcodeproj`; the `.app` is assembled by a script.
+- Device identities: [vibekey.md](../specs/devices/vibekey.md#usb--hid-identity) and [d100h.md](../specs/devices/d100h.md#bluetooth--hid-identity).
+
+Constraints:
+- The machine has only the Xcode Command Line Tools (Swift 6.4, macOS 27). No `xcodebuild`. A probe confirmed that `swift build`, Swift Testing and a SwiftUI `MenuBarExtra` executable all work.
+- **Send nothing to devices.** Enumerate and observe only. Don't open devices with seize options.
+- Swift 6 language mode with strict concurrency, deployment target macOS 14.
+
+Device matching (from the device specs):
+
+| Model | VID | PID | Usage page / usage to match |
+| --- | --- | --- | --- |
+| VibeKey | `0xFFF1` | `0x00DD` | `0xFFFC / 0x0001` (command interface) |
+| D100H | `0xFFF1` | `0x0082` | `0x000C / 0x0001` (Consumer Control) |
+
+Matching one interface per model gives one HID device per physical unit. Also deduplicate by `kIOHIDLocationIDKey` in case the OS exposes more than one service for that collection (acceptance criterion 6).
+
+## Steps
+
+- [ ] 1. **Package skeleton.** Add `.gitignore` (`.build/`, `.swiftpm/`, `*.xcodeproj`, `.DS_Store`) and `Package.swift` (tools 6.0, `.macOS(.v14)`, Swift 6 mode). Library targets `UlanziTransport`, `UlanziProtocol`, `UlanziDevices`, `UlanziActions`; executable `UlanziMate`; test targets `UlanziDevicesTests` and `UlanziTransportTests`. Empty targets get one placeholder file. Dependencies: `UlanziDevices` → `UlanziProtocol`, `UlanziTransport`; `UlanziMate` → all libraries. — files: `Package.swift`, `Sources/*/`, `Tests/*/` — verify: `swift build && swift test`
+- [ ] 2. **Tooling.** Add `.swiftformat` and `.swiftlint.yml`: defaults, plus excluding `.build`, disabling `trailing_comma`, and line length 140. Add a `Makefile` with `bootstrap`, `build`, `test`, `lint`, `format`, `check`; leave `app` and `run` for step 7. Install the tools with `make bootstrap`. If `swiftlint` doesn't work with only the Command Line Tools, record it in Notes and stop. — files: `.swiftformat`, `.swiftlint.yml`, `Makefile` — verify: `make check`
+- [ ] 3. **Device models.** In `UlanziTransport`, add the generic `HIDMatch` struct (vendorID, productID, usagePage, usage; `Hashable`, `Sendable`). In `UlanziDevices`, add a `DeviceModel` enum (`vibeKey`, `d100h`) with `displayName` and an `hidMatch` taken from the table above. Transport owns the type; Devices owns the values. Add a test that checks each value against the specs. — files: `Sources/UlanziTransport/HIDMatch.swift`, `Sources/UlanziDevices/DeviceModel.swift`, `Tests/UlanziDevicesTests/DeviceModelTests.swift` — verify: `make check`
+- [ ] 4. **Discovery abstraction.** In `UlanziTransport`, add a `DeviceDiscovery` protocol that exposes an `AsyncStream<DiscoveryEvent>` (`.attached(DiscoveredDevice)` / `.removed(DiscoveredDevice.ID)`). `DiscoveredDevice` holds the match it satisfied and its location ID. Add a pure `ConnectedDevices` reducer that applies events, deduplicates by location ID, and counts units per match. Add `FakeDeviceDiscovery` for tests. Write reducer tests: attach, remove, duplicate attach, removing an unknown device, several units. — files: `Sources/UlanziTransport/{DeviceDiscovery,ConnectedDevices,FakeDeviceDiscovery}.swift`, `Tests/UlanziTransportTests/ConnectedDevicesTests.swift` — verify: `make check`
+- [ ] 5. **IOKit discovery.** Add `IOKitDeviceDiscovery`: an `IOHIDManager` with one matching dictionary per `HIDMatch`, matching and removal callbacks bridged to the `AsyncStream`, run on its own run loop or dispatch queue. Don't open devices for reading. Clean up on cancellation. Validate every property read from IOKit (missing values mean the device is skipped, never a crash). — files: `Sources/UlanziTransport/IOKitDeviceDiscovery.swift` — verify: `make check`; manual check in step 8
+- [ ] 6. **Permission.** Add `InputMonitoringPermission` with `status` (granted / denied / undetermined, from `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`), `request()` (`IOHIDRequestAccess`), and `openSystemSettings()` (URL `x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent`). Re-check the status when the app becomes active and every 2 s while access isn't granted; stop checking once it is. — files: `Sources/UlanziTransport/InputMonitoringPermission.swift` (the `openSystemSettings` part may live in the app target to avoid AppKit in the library) — verify: `make check`
+- [ ] 7. **App and bundle.** In `UlanziMate`, add a SwiftUI `App` with a `MenuBarExtra` (`dial.medium`) and a `@MainActor @Observable` `AppModel` that consumes discovery events through `ConnectedDevices` and holds the permission status. Build the menu exactly as in the spec: device rows, permission notice, About (with the version from `CFBundleShortVersionString`), Quit. Add `Bundle/Info.plist` (`CFBundleIdentifier app.ulanzimate`, `LSUIElement` true, `LSMinimumSystemVersion` 14.0, version 0.1.0, `NSInputMonitoringUsageDescription`) and `Bundle/UlanziMate.entitlements` (empty; Hardened Runtime, no sandbox). Add `scripts/bundle-app.sh`: build in release mode, create `.build/Ulanzi Mate.app/Contents/{MacOS,Resources}`, copy the binary and Info.plist, then `codesign --force --options runtime --entitlements … --sign -` (ad hoc). Add Makefile targets `app` and `run` (`open` the bundle). The single-instance behaviour comes from LaunchServices once the app is a bundle; check it rather than writing code for it. — files: `Sources/UlanziMate/*`, `Bundle/*`, `scripts/bundle-app.sh`, `Makefile` — verify: `make check && make app && codesign --verify --verbose ".build/Ulanzi Mate.app"`
+- [ ] 8. **Manual verification.** Run `make run` and go through spec acceptance criteria 2–9 with the hardware. Record each result in Notes, plus whether detection works before permission is granted (spec open question). Note: the TCC permission is tied to the code signature, and ad hoc signatures change on every build, so you may have to re-grant access after rebuilding. Record whether that happens. — verify: Notes filled in for criteria 2–9
+- [ ] 9. **CI.** Add `.github/workflows/ci.yml`: on pull request and on push to `main`, on `macos-latest` (or newer if it ships a recent enough Swift). Install SwiftFormat and SwiftLint with Homebrew, run `make check` and `make app`. No secrets. — files: `.github/workflows/ci.yml` — verify: the workflow passes on the PR
+- [ ] 10. **Docs.** Add a short `README.md` following the README rules in AGENT.md: pitch, supported devices, "early development, build from source" (`make run`), the Input Monitoring permission, link to `docs/`. Add `CHANGELOG.md` with an `Unreleased` section. Update this plan's status and the spec's status. — files: `README.md`, `CHANGELOG.md`, the plan, the spec — verify: `make check`; README under 100 lines
+
+## Done when
+
+| Spec criterion | Covered by |
+| --- | --- |
+| 1 `make check` locally and in CI | steps 2, 9 |
+| 2 menu-bar only | step 7, manual step 8 |
+| 3–5 detection, hot-plug | reducer tests (step 4) + manual step 8 |
+| 6 D100H counted once | reducer dedupe test (step 4) + manual step 8 |
+| 7 permission flow | manual step 8 |
+| 8 no device traffic | code review (no output reports, no seize) + manual step 8 |
+| 9 single instance | manual step 8 |
+| 10 README | step 10 |
+
+## Notes
+
+_(append-only, record discoveries during execution)_

@@ -109,22 +109,24 @@ Small fixes (typos, obvious bugs, dependency bumps) don't need a spec or plan �
 
 ```
 ulanzi-mate/
-├── App/                     # macOS app target (SwiftUI, menu bar + settings window)
-├── Packages/
-│   └── UlanziKit/           # Swift package: device-agnostic core
-│       ├── Sources/
-│       │   ├── UlanziTransport/   # IOKit HID (IOHIDManager) for USB dongles and Bluetooth HID alike: match, read, write, seize
-│       │   ├── UlanziProtocol/    # Per-device message encoding/decoding (pure, no I/O)
-│       │   ├── UlanziDevices/     # Device models: VibeKey, D100H; capability descriptions
-│       │   └── UlanziActions/     # Bindings: input event → action (shortcuts, apps, media…)
-│       └── Tests/
+├── Package.swift            # single SwiftPM package: the only build definition (see ADR 0001)
+├── Sources/
+│   ├── UlanziTransport/     # IOKit HID (IOHIDManager) for USB dongles and Bluetooth HID alike: match, read, write, seize
+│   ├── UlanziProtocol/      # Per-device message encoding/decoding (pure, no I/O)
+│   ├── UlanziDevices/       # Device models: VibeKey, D100H; capability descriptions
+│   ├── UlanziActions/       # Bindings: input event → action (shortcuts, apps, media…)
+│   └── UlanziMate/          # Executable: the app (SwiftUI menu bar + settings window). Thin.
+├── Tests/
+│   └── <Target>Tests/       # one test target per library target
+├── Bundle/                  # Info.plist, entitlements, app icon: inputs to the .app bundle
 ├── docs/
 │   ├── specs/  plans/  adr/
-├── scripts/                 # build, sign, notarize, release helpers
-├── project.yml              # XcodeGen definition (source of truth for the .xcodeproj)
+├── scripts/                 # bundle the .app, sign, notarize, release
 ├── Makefile
 └── CHANGELOG.md
 ```
+
+`UlanziKit` in this document means the four library targets together (`UlanziTransport`, `UlanziProtocol`, `UlanziDevices`, `UlanziActions`).
 
 Principles:
 
@@ -156,8 +158,8 @@ Principles:
 | Language       | Swift 6 (strict concurrency on) |
 | UI             | SwiftUI, AppKit interop when needed |
 | Min macOS      | 14 (Sonoma) |
-| Project gen    | XcodeGen (`project.yml`). **Never hand-edit `.xcodeproj`**; it is generated and git-ignored. |
-| Tests          | Swift Testing (`import Testing`); XCTest only for UI tests |
+| Build          | **SwiftPM only** (`Package.swift`), buildable with the Xcode Command Line Tools; Xcode is optional. No `.xcodeproj` is committed. `scripts/bundle-app.sh` assembles `Ulanzi Mate.app` from the built executable and `Bundle/`. See [ADR 0001](docs/adr/0001-swiftpm-only-build.md). |
+| Tests          | Swift Testing (`import Testing`) |
 | Format / lint  | SwiftFormat + SwiftLint (configs at repo root) |
 | CI             | GitHub Actions on macOS runners |
 | Distribution   | GitHub Releases (notarized `.dmg`/`.zip`) + Homebrew cask |
@@ -169,10 +171,11 @@ Principles:
 Always use the Makefile targets; they are what CI runs.
 
 ```sh
-make bootstrap   # install tools (xcodegen, swiftformat, swiftlint) via Homebrew
-make project     # generate Ulanzi Mate.xcodeproj from project.yml
-make build       # debug build of the app
-make test        # run UlanziKit + app tests
+make bootstrap   # install tools (swiftformat, swiftlint) via Homebrew
+make build       # debug build (swift build)
+make test        # run all tests (swift test)
+make app         # build and assemble a runnable "Ulanzi Mate.app" in .build/
+make run         # build the .app and launch it
 make lint        # swiftformat --lint + swiftlint
 make format      # apply swiftformat
 make check       # lint + build + test — must pass before every commit
@@ -208,5 +211,5 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - **Be careful with real hardware.** Only send commands documented in the device spec. Exploratory or *assumed* commands (reboot, unknown modes, timeouts) go behind a debug-only flag and are never sent automatically. Treat everything a device sends as untrusted: validate lengths and bounds, and never crash on a malformed report.
 - **Credit sources.** Protocol knowledge from third-party projects is cited in the spec's *Source* section (repo, commit, license). Copied code keeps its license header.
 - **Keep the build green** after every step; run `make check` before declaring anything done.
-- **Never** hand-edit generated files, commit secrets, disable lint rules inline without a comment explaining why, or push to `main`.
+- **Never** hand-edit generated files, commit an `.xcodeproj` or other build output, commit secrets, disable lint rules inline without a comment explaining why, or push to `main`.
 - Report honestly: if a test was skipped, a check failed, or something couldn't be verified on hardware, say so.
