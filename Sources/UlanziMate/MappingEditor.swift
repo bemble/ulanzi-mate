@@ -75,10 +75,22 @@ enum MappingEditor {
         }
     }
 
+    /// What Factory does for `trigger`, as captured on the device (vibekey.md).
+    static func factorySummary(_ trigger: Trigger) -> String {
+        switch trigger {
+        case .key1Press: "⌘H, hides the front app"
+        case .key2Press: "↩ Return"
+        case .key3Press: "⎋ Escape"
+        case .knobPress: "⌫ Delete"
+        case .knobLeft, .knobRight: "Scroll"
+        case .key1LongPress, .key2LongPress, .key3LongPress, .knobLongPress: "Same as press"
+        }
+    }
+
     /// What an app row inherits, shown next to "Use global".
     static func globalSummary(_ set: MappingSet, _ trigger: Trigger) -> String {
         switch set.global.behaviors[trigger] ?? .factory {
-        case .factory: "Factory"
+        case .factory: "Factory: \(factorySummary(trigger))"
         case .disabled: "Disabled"
         case let .shortcut(shortcut): KeyNames.display(shortcut)
         }

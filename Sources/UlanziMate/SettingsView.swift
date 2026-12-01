@@ -125,6 +125,9 @@ private struct TriggerRow: View {
                 if choice == .useGlobal {
                     Text(MappingEditor.globalSummary(mappings, trigger))
                         .foregroundStyle(.secondary)
+                } else if choice == .factory {
+                    Text(MappingEditor.factorySummary(trigger))
+                        .foregroundStyle(.secondary)
                 }
                 if choice == .shortcut {
                     ShortcutRecorder(

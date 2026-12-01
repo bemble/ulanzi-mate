@@ -8,11 +8,11 @@ public enum Trigger: String, CaseIterable, Codable, CodingKeyRepresentable, Send
 
     public var title: String {
         switch self {
-        case .key1Press: "K1 (microphone)"
+        case .key1Press: "K1 (mic icon)"
         case .key1LongPress: "K1 long press"
-        case .key2Press: "K2 (check)"
+        case .key2Press: "K2 (check icon)"
         case .key2LongPress: "K2 long press"
-        case .key3Press: "K3 (cross)"
+        case .key3Press: "K3 (cross icon)"
         case .key3LongPress: "K3 long press"
         case .knobPress: "Knob press"
         case .knobLongPress: "Knob long press"

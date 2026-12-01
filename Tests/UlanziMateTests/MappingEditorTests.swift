@@ -36,7 +36,8 @@ struct MappingEditorTests {
         let set = MappingEditor.setting(withFigma, .global, .key2Press, to: .shortcut(save))
         #expect(MappingEditor.choice(set, .global, .key2Press) == .shortcut)
         #expect(MappingEditor.shortcut(set, .global, .key2Press) == save)
-        #expect(MappingEditor.globalSummary(set, .key3Press) == "Factory")
+        #expect(MappingEditor.globalSummary(set, .key3Press) == "Factory: ⎋ Escape")
+        #expect(MappingEditor.globalSummary(set, .key2Press) == "⌘S")
     }
 
     @Test func disabled() {
