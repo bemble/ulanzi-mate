@@ -51,6 +51,7 @@ struct VibeKeySettings: View {
     let input: InputController
     @State private var profile: ProfileSelection = .global
     @State private var recording: Trigger?
+    @State private var pickingFunction: Trigger?
 
     var body: some View {
         let mappings = input.vibeKeyMappings
@@ -99,27 +100,39 @@ struct VibeKeySettings: View {
             }
             Section("Controls") {
                 ForEach(Trigger.allCases, id: \.self) { trigger in
-                    TriggerRow(input: input, profile: profile, trigger: trigger, recording: $recording)
+                    TriggerRow(
+                        input: input,
+                        profile: profile,
+                        trigger: trigger,
+                        recording: $recording,
+                        pickingFunction: $pickingFunction
+                    )
                 }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("VibeKey")
-        .onChange(of: profile) { recording = nil }
+        .onChange(of: profile) {
+            recording = nil
+            pickingFunction = nil
+        }
     }
 }
 
-/// One trigger: behavior menu, plus a shortcut recorder for Shortcut.
+/// One trigger: behavior menu, plus a shortcut recorder for Shortcut or a
+/// function menu for Function.
 private struct TriggerRow: View {
     let input: InputController
     let profile: ProfileSelection
     let trigger: Trigger
     @Binding var recording: Trigger?
+    @Binding var pickingFunction: Trigger?
 
     var body: some View {
         let mappings = input.vibeKeyMappings
         let isRecording = recording == trigger
-        let choice = isRecording ? .shortcut : MappingEditor.choice(mappings, profile, trigger)
+        let isPicking = pickingFunction == trigger
+        let choice = isRecording ? .shortcut : isPicking ? .function : MappingEditor.choice(mappings, profile, trigger)
         LabeledContent(trigger.title) {
             HStack {
                 if choice == .useGlobal {
@@ -142,17 +155,27 @@ private struct TriggerRow: View {
                         }
                     )
                 }
+                if choice == .function {
+                    FunctionMenu(function: MappingEditor.function(mappings, profile, trigger)) { function in
+                        pickingFunction = nil
+                        input.updateVibeKey(MappingEditor.setting(mappings, profile, trigger, to: .function(function)))
+                    }
+                }
                 Picker(trigger.title, selection: Binding(
                     get: { choice },
                     set: { newChoice in
-                        if newChoice == .shortcut {
-                            if MappingEditor.shortcut(mappings, profile, trigger) == nil {
-                                recording = trigger
-                            }
-                        } else {
-                            if isRecording {
-                                recording = nil
-                            }
+                        if isRecording {
+                            recording = nil
+                        }
+                        if isPicking {
+                            pickingFunction = nil
+                        }
+                        switch newChoice {
+                        case .shortcut where MappingEditor.shortcut(mappings, profile, trigger) == nil:
+                            recording = trigger
+                        case .function where MappingEditor.function(mappings, profile, trigger) == nil:
+                            pickingFunction = trigger
+                        default:
                             input.updateVibeKey(MappingEditor.choosing(mappings, profile, trigger, newChoice))
                         }
                     }
@@ -163,6 +186,25 @@ private struct TriggerRow: View {
                 .fixedSize()
             }
         }
+    }
+}
+
+/// The function catalog, grouped by category (spec 0005).
+private struct FunctionMenu: View {
+    let function: SystemFunction?
+    let pick: (SystemFunction) -> Void
+
+    var body: some View {
+        Menu(function?.title ?? "Choose…") {
+            ForEach(SystemFunction.catalog, id: \.category) { group in
+                Section(group.category.rawValue) {
+                    ForEach(group.functions, id: \.self) { function in
+                        Button(function.title) { pick(function) }
+                    }
+                }
+            }
+        }
+        .fixedSize()
     }
 }
 

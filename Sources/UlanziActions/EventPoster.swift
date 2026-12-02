@@ -27,6 +27,13 @@ public struct CGEventPoster: EventPoster {
             guard let cgEvent = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 1, wheel1: value, wheel2: 0, wheel3: 0)
             else { return }
             cgEvent.post(tap: .cghidEventTap)
+        case let .scrollHorizontally(lines):
+            let value = Int32(Self.isNaturalScrolling ? -lines : lines)
+            guard let cgEvent = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: 0, wheel2: value, wheel3: 0)
+            else { return }
+            cgEvent.post(tap: .cghidEventTap)
+        case let .function(function):
+            SystemFunctionPerformer.perform(function)
         }
     }
 

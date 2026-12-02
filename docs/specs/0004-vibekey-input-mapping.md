@@ -70,7 +70,7 @@ For long press, **Factory** means "no long-press behavior": the key acts as a pl
 
 ## Out of scope
 
-- Actions other than keyboard shortcuts (open app, run command, text snippets, media/scroll presets).
+- Actions other than keyboard shortcuts (open app, run command, text snippets). Media keys, scrolling and other system functions: [spec 0005](0005-functions.md).
 - Key sequences, holding a shortcut down while the key is held, repeat while held.
 - D100H mapping (next spec).
 - Import/export, sync between Macs.

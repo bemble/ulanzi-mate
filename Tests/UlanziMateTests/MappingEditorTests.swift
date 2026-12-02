@@ -9,8 +9,8 @@ struct MappingEditorTests {
     private let withFigma = MappingEditor.addingApp(MappingSet(), bundleID: "com.figma.Desktop", name: "Figma")
 
     @Test func choicesDependOnTheProfile() {
-        #expect(MappingEditor.choices(for: .global) == [.factory, .shortcut, .disabled])
-        #expect(MappingEditor.choices(for: figma) == [.useGlobal, .factory, .shortcut, .disabled])
+        #expect(MappingEditor.choices(for: .global) == [.factory, .shortcut, .function, .disabled])
+        #expect(MappingEditor.choices(for: figma) == [.useGlobal, .factory, .shortcut, .function, .disabled])
     }
 
     @Test func defaultsAreFactoryAndUseGlobal() {
@@ -38,6 +38,16 @@ struct MappingEditorTests {
         #expect(MappingEditor.shortcut(set, .global, .key2Press) == save)
         #expect(MappingEditor.globalSummary(set, .key3Press) == "Factory: ⎋ Escape")
         #expect(MappingEditor.globalSummary(set, .key2Press) == "⌘S")
+    }
+
+    @Test func choosingFunctionWaitsForAPick() {
+        #expect(MappingEditor.choosing(withFigma, figma, .knobRight, .function) == withFigma)
+        let set = MappingEditor.setting(withFigma, figma, .knobRight, to: .function(.volumeUp))
+        #expect(MappingEditor.choice(set, figma, .knobRight) == .function)
+        #expect(MappingEditor.function(set, figma, .knobRight) == .volumeUp)
+        #expect(MappingEditor.shortcut(set, figma, .knobRight) == nil)
+        let global = MappingEditor.setting(set, .global, .key1Press, to: .function(.dictation))
+        #expect(MappingEditor.globalSummary(global, .key1Press) == "Start dictation")
     }
 
     @Test func disabled() {

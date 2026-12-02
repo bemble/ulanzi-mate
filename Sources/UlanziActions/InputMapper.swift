@@ -12,6 +12,10 @@ public enum SyntheticEvent: Equatable, Sendable {
     case key(keyCode: UInt16, modifiers: Modifiers, isDown: Bool)
     /// Mouse-wheel lines, with the device's sign: negative for knob left.
     case scroll(lines: Int)
+    /// Horizontal wheel lines: positive scrolls left, as a vertical positive scrolls up.
+    case scrollHorizontally(lines: Int)
+    /// A system function performed at once (media key, dictation, …).
+    case function(SystemFunction)
 }
 
 /// What a control does without the app.
@@ -96,6 +100,8 @@ public struct InputMapperCore<Instant: InstantProtocol & Sendable>: Sendable whe
             return []
         case let .shortcut(shortcut):
             return Self.tap(shortcut)
+        case let .function(function):
+            return function.events
         case .factory:
             switch factory[trigger] {
             case let .key(shortcut) where holding:

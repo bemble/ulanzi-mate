@@ -67,6 +67,8 @@ public struct Shortcut: Codable, Hashable, Sendable {
 public enum Behavior: Hashable, Sendable {
     case factory
     case shortcut(Shortcut)
+    /// A system action from the shared catalog (spec 0005).
+    case function(SystemFunction)
     case disabled
 }
 
@@ -123,11 +125,11 @@ public struct MappingSet: Codable, Hashable, Sendable {
 
 extension Behavior: Codable {
     private enum Kind: String, Codable {
-        case factory, shortcut, disabled
+        case factory, shortcut, function, disabled
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, shortcut
+        case type, shortcut, function
     }
 
     public init(from decoder: any Decoder) throws {
@@ -136,6 +138,10 @@ extension Behavior: Codable {
         case .factory: self = .factory
         case .disabled: self = .disabled
         case .shortcut: self = try .shortcut(container.decode(Shortcut.self, forKey: .shortcut))
+        case .function:
+            // A function from a newer version falls back to Factory (spec 0005 › Compatibility).
+            let name = try container.decode(String.self, forKey: .function)
+            self = SystemFunction(rawValue: name).map(Behavior.function) ?? .factory
         }
     }
 
@@ -149,6 +155,9 @@ extension Behavior: Codable {
         case let .shortcut(shortcut):
             try container.encode(Kind.shortcut, forKey: .type)
             try container.encode(shortcut, forKey: .shortcut)
+        case let .function(function):
+            try container.encode(Kind.function, forKey: .type)
+            try container.encode(function, forKey: .function)
         }
     }
 }

@@ -8,13 +8,14 @@ enum ProfileSelection: Hashable {
 
 /// The behavior menu of a trigger row.
 enum BehaviorChoice: Hashable, CaseIterable {
-    case useGlobal, factory, shortcut, disabled
+    case useGlobal, factory, shortcut, function, disabled
 
     var title: String {
         switch self {
         case .useGlobal: "Use global"
         case .factory: "Factory"
         case .shortcut: "Shortcut"
+        case .function: "Function"
         case .disabled: "Disabled"
         }
     }
@@ -23,7 +24,7 @@ enum BehaviorChoice: Hashable, CaseIterable {
 /// Pure editing operations on a ``MappingSet``, for the Settings window.
 enum MappingEditor {
     static func choices(for profile: ProfileSelection) -> [BehaviorChoice] {
-        profile == .global ? [.factory, .shortcut, .disabled] : BehaviorChoice.allCases
+        profile == .global ? [.factory, .shortcut, .function, .disabled] : BehaviorChoice.allCases
     }
 
     /// The behavior stored in `profile` (not resolved): `nil` means Factory
@@ -40,8 +41,16 @@ enum MappingEditor {
         case nil: profile == .global ? .factory : .useGlobal
         case .factory: .factory
         case .shortcut: .shortcut
+        case .function: .function
         case .disabled: .disabled
         }
+    }
+
+    static func function(_ set: MappingSet, _ profile: ProfileSelection, _ trigger: Trigger) -> SystemFunction? {
+        if case let .function(function) = stored(set, profile, trigger) {
+            return function
+        }
+        return nil
     }
 
     static func shortcut(_ set: MappingSet, _ profile: ProfileSelection, _ trigger: Trigger) -> Shortcut? {
@@ -64,14 +73,14 @@ enum MappingEditor {
         return set
     }
 
-    /// Applies a menu choice. `.shortcut` keeps an existing shortcut; without
-    /// one, nothing changes until a shortcut is recorded.
+    /// Applies a menu choice. `.shortcut` and `.function` keep an existing
+    /// value; without one, nothing changes until one is recorded or picked.
     static func choosing(_ set: MappingSet, _ profile: ProfileSelection, _ trigger: Trigger, _ choice: BehaviorChoice) -> MappingSet {
         switch choice {
         case .useGlobal: setting(set, profile, trigger, to: nil)
         case .factory: setting(set, profile, trigger, to: .factory)
         case .disabled: setting(set, profile, trigger, to: .disabled)
-        case .shortcut: set
+        case .shortcut, .function: set
         }
     }
 
@@ -93,6 +102,7 @@ enum MappingEditor {
         case .factory: "Factory: \(factorySummary(trigger))"
         case .disabled: "Disabled"
         case let .shortcut(shortcut): KeyNames.display(shortcut)
+        case let .function(function): function.title
         }
     }
 
