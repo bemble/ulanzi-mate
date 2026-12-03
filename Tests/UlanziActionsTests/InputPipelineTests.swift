@@ -13,7 +13,7 @@ struct InputPipelineTests {
 
         await pipeline.handle(.key(.key2, isDown: true))
         await waitUntil { clock.sleeperCount == 1 }
-        clock.advance(by: .milliseconds(499))
+        clock.advance(by: .milliseconds(999))
         #expect(poster.posted.isEmpty)
         clock.advance(by: .milliseconds(1))
         await waitUntil { poster.posted.count == 2 }

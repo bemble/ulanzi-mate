@@ -50,3 +50,4 @@ _(append-only, record discoveries during execution)_
 
 - 2026-11-30, step 1: captures recorded in vibekey.md. K1 is ⌘H. K2, K3 and the knob press never appear on the command channel, so the composite interface is the input source. `seize` silenced every control (user: "no reaction") while the probe kept receiving all reports. Online mode (1c) and event tap (1d) not tested: ruled out in ADR 0002 on the captured facts.
 - 2026-11-30, step 4: the recognizer is a pure state machine (caller passes instants and calls `advance(to:)` at `nextDeadline`) rather than driven by `TestClock`. It emits `began`/`ended` for plain presses so a Factory press can be held (Backspace auto-repeat), and `tap` otherwise.
+- 2026-12-03: long-press delay raised from 0.5 s to 1 s at the user's request (0.5 s was too easy to reach by accident); spec updated.

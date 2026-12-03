@@ -25,7 +25,7 @@ Ten customizable triggers on the VibeKey:
 | Knob press | Press, Long press |
 | Knob turn | Left (per step), Right (per step) |
 
-- **Press** fires immediately when the key goes down, unless the same key has a custom **long press**. In that case the press fires on release if the key was held less than **0.5 s**, and the long press fires as soon as 0.5 s is reached (once, no repeat).
+- **Press** fires immediately when the key goes down, unless the same key has a custom **long press**. In that case the press fires on release if the key was held less than **1 s**, and the long press fires as soon as 1 s is reached (once, no repeat).
 - **Knob turn** fires once per step (detent).
 
 ### What a trigger can do

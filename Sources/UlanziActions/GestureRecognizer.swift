@@ -39,7 +39,7 @@ public enum GestureOutput: Equatable, Sendable {
 ///   taps the press; reaching it taps the long press once, and the release is ignored.
 public struct GestureRecognizer<Instant: InstantProtocol & Sendable>: Sendable where Instant.Duration == Duration {
     public static var longPressDelay: Duration {
-        .milliseconds(500)
+        .seconds(1)
     }
 
     private enum State {

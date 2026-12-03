@@ -73,9 +73,9 @@ struct InputMapperTests {
         #expect(mapper.handle(.key(.key1, isDown: false), at: time(200), frontmostBundleID: nil) == tap(commandH))
         // Long press: only the long-press shortcut.
         _ = mapper.handle(.key(.key1, isDown: true), at: time(1000), frontmostBundleID: nil)
-        #expect(mapper.nextDeadline == time(1500))
-        #expect(mapper.advance(to: time(1500), frontmostBundleID: nil) == tap(save))
-        #expect(mapper.handle(.key(.key1, isDown: false), at: time(2000), frontmostBundleID: nil).isEmpty)
+        #expect(mapper.nextDeadline == time(2000))
+        #expect(mapper.advance(to: time(2000), frontmostBundleID: nil) == tap(save))
+        #expect(mapper.handle(.key(.key1, isDown: false), at: time(2500), frontmostBundleID: nil).isEmpty)
     }
 
     @Test func heldFactoryKeyIsReleasedEvenIfMappingChanges() {
