@@ -1,0 +1,36 @@
+name: Draft release
+
+# On every push to main, keeps one draft release up to date: the next version
+# (1.0, 1.1, …) with notes grouped from the commit messages. Publishing the
+# draft creates the tag, and the Release workflow builds and ships it.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: draft-release
+  cancel-in-progress: true
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Replace the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OUTPUT="$(scripts/release-notes.sh)"
+          VERSION="$(head -1 <<<"$OUTPUT")"
+          tail -n +2 <<<"$OUTPUT" > "$RUNNER_TEMP/notes.md"
+          for tag in $(gh release list --limit 50 --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName'); do
+            gh release delete "$tag" --yes
+          done
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
+            --title "Ulanzi Mate $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

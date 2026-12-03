@@ -179,7 +179,7 @@ make run         # build the .app and launch it
 make lint        # swiftformat --lint + swiftlint
 make format      # apply swiftformat
 make check       # lint + build + test — must pass before every commit
-make release VERSION=1.x     # universal build, sign, zip (CI does this on a tag)
+make release VERSION=1.x     # universal build, sign, zip (CI does this on publish)
 ```
 
 Developer tools (never bundled into the app):
@@ -210,7 +210,7 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(d100h): support dial press`, `fix(transport): reconnect after sleep`. Reference the spec/plan number in the body when relevant.
 - PRs: one plan (or one small fix) per PR; link the spec and plan; `make check` green.
 - Versions are `1.x`: each release bumps `x` (`1.0`, `1.1`, …), set in `CFBundleShortVersionString`. No semantic versioning. Changes follow [Keep a Changelog](https://keepachangelog.com/).
-- Release = tag `v1.x` → CI (`.github/workflows/release.yml`) builds, signs, publishes to GitHub Releases, then writes the cask in `bemble/homebrew-tap` (`Casks/ulanzi-mate.rb`) with the new version and SHA-256. A `v1.x-rc.N` tag makes a prerelease.
+- Release: every push to `main` refreshes a draft release (`.github/workflows/draft-release.yml`) with the next version and notes grouped from the commit types (`scripts/release-notes.sh`), so commit subjects are the release notes. A maintainer clicks *Publish release*: that creates the `v1.x` tag, and `.github/workflows/release.yml` builds, signs, attaches the zip, then writes the cask in `bemble/homebrew-tap` (`Casks/ulanzi-mate.rb`) with the new version and SHA-256 (skipped for a prerelease).
 - Secrets (`SIGNING_P12_BASE64`, `SIGNING_P12_PASSWORD`, `TAP_DEPLOY_KEY`) live only in CI secrets. Never commit them, never print them in logs.
 
 ## Rules for agents
