@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to this project are documented here.
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered 1.0, 1.1, 1.2…, one step per release.
 
 ## [Unreleased]
 

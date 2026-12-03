@@ -179,7 +179,7 @@ make run         # build the .app and launch it
 make lint        # swiftformat --lint + swiftlint
 make format      # apply swiftformat
 make check       # lint + build + test — must pass before every commit
-make release VERSION=x.y.z   # build, sign, notarize, package (maintainers only)
+make release VERSION=1.x     # build, sign, notarize, package (maintainers only)
 ```
 
 Developer tools (never bundled into the app):
@@ -209,8 +209,8 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - Branch from `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(d100h): support dial press`, `fix(transport): reconnect after sleep`. Reference the spec/plan number in the body when relevant.
 - PRs: one plan (or one small fix) per PR; link the spec and plan; `make check` green.
-- [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
-- Release = tag `vX.Y.Z` → CI builds, signs, notarizes, publishes to GitHub Releases, then bumps the cask in the Homebrew tap (`homebrew-tap/Casks/ulanzi-mate.rb`) with the new version and SHA-256.
+- Versions are `1.x`: each release bumps `x` (`1.0`, `1.1`, …), set in `CFBundleShortVersionString`. No semantic versioning. Changes follow [Keep a Changelog](https://keepachangelog.com/).
+- Release = tag `v1.x` → CI builds, signs, notarizes, publishes to GitHub Releases, then bumps the cask in the Homebrew tap (`homebrew-tap/Casks/ulanzi-mate.rb`) with the new version and SHA-256.
 - Secrets (signing certs, notarization credentials, tap token) live only in CI secrets. Never commit them, never print them in logs.
 
 ## Rules for agents
