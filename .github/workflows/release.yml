@@ -1,11 +1,11 @@
 name: Release
 
-# Push a tag v1.x (or v1.x-rc.N for a prerelease): builds a universal app signed
-# with the self-signed "Ulanzi Mate" identity, publishes it to GitHub Releases
-# and updates the cask in bemble/homebrew-tap.
+# Publishing a release (the draft kept by the Draft release workflow) builds a
+# universal app signed with the self-signed "Ulanzi Mate" identity, attaches it
+# to the release and updates the cask in bemble/homebrew-tap.
 on:
-  push:
-    tags: ["v1.*"]
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -16,10 +16,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Version from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Install tools
         run: make bootstrap
@@ -50,17 +54,14 @@ jobs:
           make release VERSION="${{ steps.version.outputs.version }}"
           codesign --verify --strict --verbose=2 ".build/Ulanzi Mate.app"
 
-      - name: Publish GitHub release
+      - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          PRERELEASE=""
-          [[ "$VERSION" == *-* ]] && PRERELEASE="--prerelease"
-          gh release create "$GITHUB_REF_NAME" ".build/Ulanzi-Mate-$VERSION.zip" \
-            --title "Ulanzi Mate $VERSION" --generate-notes $PRERELEASE
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" ".build/Ulanzi-Mate-${{ steps.version.outputs.version }}.zip"
 
       - name: Update Homebrew cask
+        if: ${{ !github.event.release.prerelease }}
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
         run: |
