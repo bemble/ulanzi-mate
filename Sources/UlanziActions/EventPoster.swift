@@ -18,7 +18,13 @@ public struct CGEventPoster: EventPoster {
         switch event {
         case let .key(keyCode, modifiers, isDown):
             guard let cgEvent = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown) else { return }
-            cgEvent.flags = Self.flags(modifiers)
+            if let modifierKey = ModifierKey(keyCode: keyCode) {
+                // A modifier alone (Caps Lock, right ⌘…) is a modifier change, not a key press.
+                cgEvent.type = .flagsChanged
+                cgEvent.flags = modifierKey.flags(isDown: isDown, base: Self.flags(modifiers))
+            } else {
+                cgEvent.flags = Self.flags(modifiers)
+            }
             cgEvent.post(tap: .cghidEventTap)
         case let .scroll(lines):
             // Posted events skip the system's scroll-direction inversion, so apply it

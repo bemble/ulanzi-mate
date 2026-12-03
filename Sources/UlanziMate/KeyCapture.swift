@@ -6,7 +6,9 @@ import UlanziActions
 /// before any app or global shortcut sees it, so recording a shortcut never
 /// triggers it. Needs Accessibility (an event tap that can drop events).
 ///
-/// Only keys are taken: modifier changes pass through, and the tap removes
+/// A modifier pressed and released alone (Caps Lock, right ⌘…) is recorded
+/// as a shortcut of its own. Modifier changes are swallowed while recording,
+/// so apps listening for them (dictation tools) don't react. The tap removes
 /// itself once the recorded key is released (or after a few seconds).
 @MainActor
 final class KeyCapture {
@@ -15,6 +17,8 @@ final class KeyCapture {
     private var handler: ((Shortcut?) -> Void)?
     /// The recorded key, whose repeats and key-up are still swallowed.
     private var capturedKey: Int64?
+    /// A modifier held alone so far: recorded if released before any key.
+    private var pendingModifier: ModifierKey?
     private var safetyStop: Task<Void, Never>?
 
     /// Starts waiting for a keystroke. Returns false if the tap can't be created
@@ -22,6 +26,7 @@ final class KeyCapture {
     func start(_ handler: @escaping (Shortcut?) -> Void) -> Bool {
         stop()
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
+            | (1 << CGEventType.flagsChanged.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cghidEventTap,
             place: .headInsertEventTap,
@@ -59,7 +64,26 @@ final class KeyCapture {
         source = nil
         handler = nil
         capturedKey = nil
+        pendingModifier = nil
         safetyStop = nil
+    }
+
+    /// While recording, swallows every modifier change and records a modifier
+    /// released alone. Returns true to swallow the event.
+    private func handleModifier(keyCode: Int64, flags: CGEventFlags) -> Bool {
+        guard let handler else { return false }
+        guard let key = ModifierKey(keyCode: UInt16(truncatingIfNeeded: keyCode)) else { return true }
+        if key == .capsLock {
+            // Caps Lock reports a change per press, not a press and a release.
+            stop()
+            handler(Shortcut(keyCode: key.rawValue))
+        } else if key.isDown(in: flags) {
+            pendingModifier = key
+        } else if pendingModifier == key {
+            stop()
+            handler(Shortcut(keyCode: key.rawValue))
+        }
+        return true
     }
 
     /// Returns true to swallow the event.
@@ -70,8 +94,11 @@ final class KeyCapture {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
             return false
+        case .flagsChanged:
+            return handleModifier(keyCode: keyCode, flags: flags)
         case .keyDown:
             if let handler {
+                pendingModifier = nil
                 self.handler = nil
                 capturedKey = keyCode
                 // Never keep the tap for long once a key is recorded.
