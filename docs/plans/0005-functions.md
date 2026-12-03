@@ -15,7 +15,7 @@ status: in-progress
 - [x] 1. **Model**: `SystemFunction` (catalog, categories, titles), `Behavior.function`, coded as `{"type": "function", "function": "<name>"}`; an unknown name decodes as Factory. Tests for round trip, unknown name, override. — verify: `make check`
 - [x] 2. **Mapper and poster**: a function fires once per trigger. Scroll functions become scroll events (new horizontal scroll), the others a `.function` event performed by `SystemFunctionPerformer`:
   - media, sound, display: `NX_SUBTYPE_AUX_CONTROL_BUTTONS` system events, as Apple keyboards send;
-  - dictation: key code `0xB0` (the dictation key of recent Apple keyboards);
+  - dictation: press the front app's menu item with identifier `startDictation:` through Accessibility;
   - Mission Control / Show desktop: run Mission Control's executable (no argument / `1`);
   - Spotlight: the user's shortcut from symbolic hot key 64, ⌘Space by default;
   - Lock screen: ⌃⌘Q.
@@ -36,3 +36,4 @@ status: in-progress
 ## Notes
 
 _(append-only, record discoveries during execution)_
+- 2026-12-03, step 4: a synthetic `0xB0` key (the dictation key of recent Apple keyboards) does nothing: K1 went silent. AppKit adds "Start Dictation" to Edit menus with the identifier `startDictation:` in every language (checked with a test menu; this Mac is in French), and Accessibility exposes it as `AXIdentifier`, so the app presses that item in the front app. Apps without the item get nothing (shortcut fallback still to do if needed).

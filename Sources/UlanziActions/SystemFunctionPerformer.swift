@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -11,7 +12,7 @@ enum SystemFunctionPerformer {
             return
         }
         switch function {
-        case .dictation: tapKey(dictationKeyCode)
+        case .dictation: pressFrontmostMenuItem(identifier: "startDictation:")
         case .missionControl: runMissionControl(arguments: [])
         case .showDesktop: runMissionControl(arguments: ["1"])
         case .spotlight: tapShortcut(spotlightShortcut)
@@ -62,13 +63,6 @@ enum SystemFunctionPerformer {
 
     // MARK: - Keys
 
-    /// The dictation (microphone) key of recent Apple keyboards.
-    private static let dictationKeyCode: UInt16 = 0xB0
-
-    private static func tapKey(_ keyCode: UInt16) {
-        tapShortcut(Shortcut(keyCode: keyCode))
-    }
-
     private static func tapShortcut(_ shortcut: Shortcut) {
         let source = CGEventSource(stateID: .hidSystemState)
         for isDown in [true, false] {
@@ -76,6 +70,47 @@ enum SystemFunctionPerformer {
             event.flags = CGEventPoster.flags(shortcut.modifiers)
             event.post(tap: .cghidEventTap)
         }
+    }
+
+    // MARK: - Menu items
+
+    /// Presses a menu item of the frontmost app, found by its AppKit identifier
+    /// (language-independent), in any top-level menu. AppKit adds "Start
+    /// Dictation" (`startDictation:`) to Edit menus; a synthetic dictation key
+    /// does nothing (plan 0005 › Notes).
+    private static func pressFrontmostMenuItem(identifier: String) {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        guard let menuBar = element(app, kAXMenuBarAttribute) else { return }
+        for barItem in children(menuBar) {
+            for menu in children(barItem) {
+                for item in children(menu) where string(item, kAXIdentifierAttribute) == identifier {
+                    AXUIElementPerformAction(item, kAXPressAction as CFString)
+                    return
+                }
+            }
+        }
+    }
+
+    private static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+        else { return nil }
+        return unsafeDowncast(value, to: AXUIElement.self)
+    }
+
+    private static func children(_ element: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXChildrenAttribute as CFString, &value) == .success else { return [] }
+        return value as? [AXUIElement] ?? []
+    }
+
+    private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
+        return value as? String
     }
 
     // MARK: - Mission Control

@@ -1,4 +1,4 @@
-.PHONY: bootstrap build test lint format check app run
+.PHONY: bootstrap build test lint format check app run install
 
 bootstrap:
 	brew list swiftformat >/dev/null 2>&1 || brew install swiftformat
@@ -24,3 +24,10 @@ app:
 
 run: app
 	open ".build/Ulanzi Mate.app"
+
+# Replaces /Applications/Ulanzi Mate.app with a fresh build and relaunches it.
+install: app
+	-pkill -x UlanziMate
+	rm -rf "/Applications/Ulanzi Mate.app"
+	ditto ".build/Ulanzi Mate.app" "/Applications/Ulanzi Mate.app"
+	open "/Applications/Ulanzi Mate.app"
