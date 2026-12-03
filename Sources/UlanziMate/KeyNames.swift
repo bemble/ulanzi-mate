@@ -18,24 +18,48 @@ enum KeyNames {
     /// Converts a recorded `NSEvent` into a ``Shortcut``.
     static func shortcut(from event: NSEvent) -> Shortcut {
         let flags = event.modifierFlags
+        return shortcut(
+            keyCode: event.keyCode,
+            control: flags.contains(.control),
+            option: flags.contains(.option),
+            shift: flags.contains(.shift),
+            command: flags.contains(.command),
+            function: flags.contains(.function)
+        )
+    }
+
+    /// Converts a keystroke taken by an event tap into a ``Shortcut``.
+    static func shortcut(keyCode: UInt16, flags: CGEventFlags) -> Shortcut {
+        shortcut(
+            keyCode: keyCode,
+            control: flags.contains(.maskControl),
+            option: flags.contains(.maskAlternate),
+            shift: flags.contains(.maskShift),
+            command: flags.contains(.maskCommand),
+            function: flags.contains(.maskSecondaryFn)
+        )
+    }
+
+    // swiftlint:disable:next function_parameter_count
+    private static func shortcut(keyCode: UInt16, control: Bool, option: Bool, shift: Bool, command: Bool, function: Bool) -> Shortcut {
         var modifiers: Modifiers = []
-        if flags.contains(.control) {
+        if control {
             modifiers.insert(.control)
         }
-        if flags.contains(.option) {
+        if option {
             modifiers.insert(.option)
         }
-        if flags.contains(.shift) {
+        if shift {
             modifiers.insert(.shift)
         }
-        if flags.contains(.command) {
+        if command {
             modifiers.insert(.command)
         }
-        // Arrows and function keys always carry .function; keep Fn only when it was meant.
-        if flags.contains(.function), special[Int(event.keyCode)] == nil {
+        // Arrows and function keys always carry Fn; keep Fn only when it was meant.
+        if function, special[Int(keyCode)] == nil {
             modifiers.insert(.function)
         }
-        return Shortcut(keyCode: event.keyCode, modifiers: modifiers)
+        return Shortcut(keyCode: keyCode, modifiers: modifiers)
     }
 
     private static let special: [Int: String] = [

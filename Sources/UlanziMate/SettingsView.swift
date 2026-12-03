@@ -208,13 +208,15 @@ private struct FunctionMenu: View {
     }
 }
 
-/// Click, then press a key with modifiers. Escape alone cancels.
+/// Click, then press a key with modifiers. Escape alone cancels. The keystroke
+/// is taken before any app sees it, so it doesn't trigger anything.
 private struct ShortcutRecorder: View {
     let shortcut: Shortcut?
     let isRecording: Bool
     let start: () -> Void
     let finish: (Shortcut?) -> Void
     @State private var monitor: Any?
+    @State private var capture = KeyCapture()
 
     var body: some View {
         Button(action: start) {
@@ -229,6 +231,10 @@ private struct ShortcutRecorder: View {
     }
 
     private func install() {
+        // System-wide first, so the shortcut being recorded doesn't fire in its app.
+        if capture.start(finish) {
+            return
+        }
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -242,6 +248,7 @@ private struct ShortcutRecorder: View {
     }
 
     private func remove() {
+        capture.cancel()
         if let monitor {
             NSEvent.removeMonitor(monitor)
         }
