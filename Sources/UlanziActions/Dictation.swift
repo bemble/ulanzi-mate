@@ -17,7 +17,7 @@ enum Dictation {
     /// ended: pressing it resyncs, then Start is pressed (plan 0005 › Notes).
     /// A synthetic dictation key does nothing.
     static func toggle() async {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        guard let pid = focusedApplicationPID() else { return }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)
         let isRunning = dictationIndicator(app) != nil
@@ -38,6 +38,22 @@ enum Dictation {
             }
         }
         logger.notice("Dictation: Start item didn't come back")
+    }
+
+    /// The app with keyboard focus. Usually the frontmost app, but a floating
+    /// panel (like Claude's Quick Entry) can have focus without its app being
+    /// frontmost.
+    static func focusedApplicationPID() -> pid_t? {
+        let systemWide = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(systemWide, 1)
+        var pid: pid_t = 0
+        if let focused = element(systemWide, kAXFocusedApplicationAttribute), AXUIElementGetPid(focused, &pid) == .success {
+            let frontmost = NSWorkspace.shared.frontmostApplication
+            let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? "?"
+            logger.notice("Focused app \(name, privacy: .public) (\(pid)); frontmost \(frontmost?.localizedName ?? "?", privacy: .public)")
+            return pid
+        }
+        return NSWorkspace.shared.frontmostApplication?.processIdentifier
     }
 
     private static let startDictation = "startDictation:"
@@ -79,7 +95,7 @@ enum Dictation {
     /// (`en_US`): one while collapsed (the current language), one per language
     /// once expanded. Does nothing while dictation is off (plan 0005 › Notes).
     static func switchLanguage() async {
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        guard let pid = focusedApplicationPID() else { return }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)
         var buttons = dictationLanguageButtons(app)
