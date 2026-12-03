@@ -187,7 +187,7 @@ func finish() -> Never {
 
 signal(SIGINT, SIG_IGN)
 let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-interrupt.setEventHandler { MainActor.assumeIsolated { finish() } }
+interrupt.setEventHandler { MainActor.assumeIsolated { () -> Void in finish() } }
 interrupt.resume()
 
 switch mode {
