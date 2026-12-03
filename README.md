@@ -28,7 +28,15 @@
 
 ## Install
 
-Needs macOS 15 or later. There is no packaged release yet; build it from source:
+Needs macOS 15 or later.
+
+```sh
+brew install --cask bemble/tap/ulanzi-mate
+```
+
+Ulanzi Mate isn't notarized by Apple, so macOS blocks it the first time. Open *System Settings → Privacy & Security* and click **Open Anyway**. Updates come with `brew upgrade` and keep your permissions.
+
+To build from source instead:
 
 ```sh
 make bootstrap   # installs SwiftFormat and SwiftLint (needs Xcode)
