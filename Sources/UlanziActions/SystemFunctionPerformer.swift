@@ -2,6 +2,9 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import os
+
+private let logger = Logger(subsystem: "app.ulanzimate", category: "functions")
 
 /// Performs the ``SystemFunction``s that aren't plain scrolling, with public
 /// mechanisms only (spec 0005, plan 0005 › Notes for what was checked).
@@ -106,36 +109,104 @@ enum SystemFunctionPerformer {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)
         var buttons = dictationLanguageButtons(app)
-        guard let current = buttons.first.flatMap({ string($0, kAXDescriptionAttribute) }) else { return }
+        guard let current = buttons.first.flatMap({ string($0, kAXDescriptionAttribute) }) else {
+            logger.notice("Dictation language: no dictation popup in pid \(pid)")
+            return
+        }
         if buttons.count == 1 {
-            AXUIElementPerformAction(buttons[0], kAXPressAction as CFString)
-            for _ in 0 ..< 20 {
-                try? await Task.sleep(for: .milliseconds(50))
-                buttons = dictationLanguageButtons(app)
-                if buttons.count > 1 {
-                    break
-                }
-            }
+            // A real click, as AXPress opens the list but leaves it unreadable.
+            click(buttons[0])
+            buttons = await waitFor(app) { $0.count > 1 }
         }
         let languages = buttons.compactMap { button in string(button, kAXDescriptionAttribute).map { (button, $0) } }
-        guard languages.count > 1 else { return }
-        // The expanded list starts with the current language; take the one after it.
+        logger.notice("Dictation language: current \(current, privacy: .public), list \(languages.map(\.1), privacy: .public)")
+        guard languages.count > 1 else {
+            logger.notice("Dictation language: windows \(windowSummary(app), privacy: .public)")
+            return
+        }
+        // The expanded list includes the current language; take the one after it.
         let index = languages.firstIndex { $0.1 == current } ?? 0
-        AXUIElementPerformAction(languages[(index + 1) % languages.count].0, kAXPressAction as CFString)
+        let target = languages[(index + 1) % languages.count].0
+        click(target)
+        let after = await waitFor(app) { $0.count <= 1 }
+        logger
+            .notice(
+                "Dictation language: clicked \(languages[(index + 1) % languages.count].1, privacy: .public), buttons after \(after.count)"
+            )
     }
 
-    private static func dictationLanguageButtons(_ app: AXUIElement) -> [AXUIElement] {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement]
-        else { return [] }
-        for window in windows where string(window, kAXSubroleAttribute) == kAXDialogSubrole {
-            let buttons = children(window).filter { string($0, kAXIdentifierAttribute) == "DictationLanguage" }
-            if !buttons.isEmpty {
-                return buttons
-            }
+    /// Polls the popup's language buttons for up to 1 s until `done`.
+    private static func waitFor(_ app: AXUIElement, _ done: ([AXUIElement]) -> Bool) async -> [AXUIElement] {
+        var buttons = dictationLanguageButtons(app)
+        for _ in 0 ..< 20 where !done(buttons) {
+            try? await Task.sleep(for: .milliseconds(50))
+            buttons = dictationLanguageButtons(app)
         }
-        return []
+        return buttons
+    }
+
+    /// A real mouse click at the element's center; the pointer goes back where it was.
+    private static func click(_ element: AXUIElement) {
+        guard let frame = frame(element) else { return }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let source = CGEventSource(stateID: .hidSystemState)
+        let previous = CGEvent(source: nil)?.location
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+        }
+        if let previous {
+            CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: previous, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+        }
+    }
+
+    private static func frame(_ element: AXUIElement) -> CGRect? {
+        var positionValue: CFTypeRef?
+        var sizeValue: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionValue) == .success,
+              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeValue) == .success,
+              let positionValue, let sizeValue,
+              CFGetTypeID(positionValue) == AXValueGetTypeID(), CFGetTypeID(sizeValue) == AXValueGetTypeID()
+        else { return nil }
+        var position = CGPoint.zero
+        var size = CGSize.zero
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(positionValue as! AXValue, .cgPoint, &position)
+        // swiftlint:disable:next force_cast
+        AXValueGetValue(sizeValue as! AXValue, .cgSize, &size)
+        return CGRect(origin: position, size: size)
+    }
+
+    /// The `DictationLanguage` buttons of the window showing the most of them
+    /// (the collapsed and expanded popups can coexist briefly), searched in
+    /// every window of the app, a few levels deep.
+    private static func dictationLanguageButtons(_ app: AXUIElement) -> [AXUIElement] {
+        windows(app)
+            .map { languageButtons(in: $0, depth: 0) }
+            .max { $0.count < $1.count } ?? []
+    }
+
+    private static func windows(_ app: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success else { return [] }
+        return value as? [AXUIElement] ?? []
+    }
+
+    private static func languageButtons(in element: AXUIElement, depth: Int) -> [AXUIElement] {
+        if string(element, kAXIdentifierAttribute) == "DictationLanguage" {
+            return [element]
+        }
+        guard depth < 4 else { return [] }
+        return children(element).flatMap { languageButtons(in: $0, depth: depth + 1) }
+    }
+
+    /// Window roles, subroles and identifiers, for the log when nothing is found.
+    private static func windowSummary(_ app: AXUIElement) -> String {
+        windows(app).map { window in
+            let kids = children(window).map { "\(string($0, kAXRoleAttribute) ?? "?"):\(string($0, kAXIdentifierAttribute) ?? "-")" }
+            return "\(string(window, kAXSubroleAttribute) ?? "?")[\(kids.joined(separator: ","))]"
+        }.joined(separator: " ")
     }
 
     private static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {
