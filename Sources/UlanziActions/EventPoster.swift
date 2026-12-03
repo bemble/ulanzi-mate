@@ -17,6 +17,14 @@ public struct CGEventPoster: EventPoster {
         let source = CGEventSource(stateID: .hidSystemState)
         switch event {
         case let .key(keyCode, modifiers, isDown):
+            if ModifierKey(keyCode: keyCode) == .capsLock {
+                // Apps such as Claude follow the Caps Lock state, which a synthetic
+                // event doesn't change: toggle the real state on press.
+                if isDown {
+                    CapsLock.toggle()
+                }
+                return
+            }
             guard let cgEvent = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: isDown) else { return }
             if let modifierKey = ModifierKey(keyCode: keyCode) {
                 // A modifier alone (Caps Lock, right ⌘…) is a modifier change, not a key press.
