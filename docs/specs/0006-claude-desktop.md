@@ -1,9 +1,10 @@
 ---
-status: draft
-plan: docs/plans/0006-claude-desktop.md
+status: superseded
 ---
 
 # 0006: Claude Desktop functions
+
+> **Not pursued (2026-12-03).** Claude Desktop has no callback for Quick Entry or its dictation: its `claude://` links only cover the main window (`hotkey`, `claude.ai/new`), Cowork and Code, and `sable-otter` needs a per-launch secret. The user prefers to keep Claude's own shortcuts, recorded as Shortcut behaviors. "Dictation in floating panels" below shipped with spec 0005 (the focused app is used, not the frontmost one).
 
 ## Summary
 
