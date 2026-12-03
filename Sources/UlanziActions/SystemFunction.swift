@@ -39,7 +39,7 @@ public enum SystemFunction: String, CaseIterable, Codable, Sendable {
         case .scrollDown: "Scroll down"
         case .scrollLeft: "Scroll left"
         case .scrollRight: "Scroll right"
-        case .dictation: "Start dictation"
+        case .dictation: "Start/stop dictation"
         case .missionControl: "Mission Control"
         case .showDesktop: "Show desktop"
         case .spotlight: "Spotlight"

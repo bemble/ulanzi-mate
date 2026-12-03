@@ -33,11 +33,11 @@ Many things people want on a macro pad aren't shortcuts: play/pause, volume on a
 | Sound | Volume up, Volume down, Mute |
 | Display | Brightness up, Brightness down |
 | Scroll | Scroll up, Scroll down, Scroll left, Scroll right |
-| System | Start dictation, Mission Control, Show desktop, Spotlight, Lock screen |
+| System | Start/stop dictation, Mission Control, Show desktop, Spotlight, Lock screen |
 
 - **Media, sound and display** behave exactly like the keys of an Apple keyboard: they control the app that owns media playback, and volume and brightness show the system indicator.
 - **Scroll** moves the content under the pointer by one step in the named direction (the same amount as the VibeKey's factory knob step). The direction is about the content, as with a mouse wheel, and follows the "Natural scrolling" setting like a mouse does. This lets a knob scroll the other way, or sideways.
-- **Start dictation** starts (and, pressed again, stops) macOS dictation in the focused text field, like the dictation key of an Apple keyboard. Dictation must be enabled in System Settings → Keyboard. If macOS doesn't allow the app to start it directly, the function instead sends the dictation shortcut set in System Settings, and Settings explains how to choose one when none is set.
+- **Start/stop dictation** starts (and, pressed again, stops) macOS dictation in the focused text field, like the dictation key of an Apple keyboard. Dictation must be enabled in System Settings → Keyboard. If macOS doesn't allow the app to start it directly, the function instead sends the dictation shortcut set in System Settings, and Settings explains how to choose one when none is set.
 - **Mission Control, Show desktop, Spotlight** behave like their keys or default shortcuts, and keep working if the user changed those shortcuts.
 - **Lock screen** locks the Mac immediately.
 
@@ -65,7 +65,7 @@ Functions need the same Accessibility permission as shortcuts (spec 0004 › Per
 1. VibeKey knob right → Volume up and knob left → Volume down change the volume one step per detent, with the system volume indicator.
 2. K2 → Play/Pause plays and pauses Music (or the app playing media).
 3. Knob left → Scroll up and knob right → Scroll down reverse the factory scroll direction, with natural scrolling on and off.
-4. K1 → Start dictation starts dictation in a text field, and a second press stops it.
+4. K1 → Start/stop dictation starts dictation in a text field, and a second press stops it.
 5. Mission Control, Show desktop, Spotlight and Lock screen each do what their name says.
 6. An app profile can set a trigger to a function, and it applies only in that app.
 7. A mappings file from spec 0004 loads unchanged; a file with an unknown function loads, with that trigger on Factory.

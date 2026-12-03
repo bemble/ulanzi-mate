@@ -47,7 +47,7 @@ struct MappingEditorTests {
         #expect(MappingEditor.function(set, figma, .knobRight) == .volumeUp)
         #expect(MappingEditor.shortcut(set, figma, .knobRight) == nil)
         let global = MappingEditor.setting(set, .global, .key1Press, to: .function(.dictation))
-        #expect(MappingEditor.globalSummary(global, .key1Press) == "Start dictation")
+        #expect(MappingEditor.globalSummary(global, .key1Press) == "Start/stop dictation")
     }
 
     @Test func disabled() {
