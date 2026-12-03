@@ -14,7 +14,7 @@ status: in-progress
 ## Steps
 
 - [x] 1. **Protocol and probe (gate).** Add queries and sets for standby, sleep, microphone, noise reduction, and LED mode to `VibeKeyCommand`, responses to `VibeKeyMessage` (tests from the documented layouts). `ulanzi-probe settings` reads them all; `ulanzi-probe set <setting> <value>` writes one, then reads back. With the user watching the device: each set changes behavior and survives a power cycle; what standby and sleep do and how the device wakes; whether "never" exists (0 or 0xFFFFFFFF); LED factory mode. Record in vibekey.md. **Stop and report** any setting that doesn't confirm or misbehaves: it's left out. — verify: findings recorded, user confirmed
-- [ ] 2. **Session support**: `VibeKeySession` reads settings when the device comes on, exposes them, and sets one with read-back confirmation (timeout → error). Driven by `TestClock` and the fake connection. — verify: `make check`
+- [x] 2. **Session support**: `VibeKeySession` reads settings when the device comes on, exposes them, and sets one with read-back confirmation (timeout → error). Driven by `TestClock` and the fake connection. — verify: `make check`
 - [ ] 3. **Settings UI**: Device section on the VibeKey page (menus, switch, restore factory settings with confirmation), greyed out with the last values while the device is off; errors shown inline. Pure row state with tests. — verify: `make check`
 - [ ] 4. **Manual verification**: spec criteria 1–5 on the hardware. — verify: Notes filled in
 - [ ] 5. **Docs**: CHANGELOG, README, device spec; plan done, spec implemented. — verify: `make check`
@@ -38,3 +38,4 @@ _(append-only, record discoveries during execution)_
   - **No LED query**: the app remembers the mode it last set; until then it shows no mode selected.
   - Commands sent while the device is asleep or just turned on can go unanswered: step 2 treats a missing acknowledgment as "not confirmed" and the UI asks to wake the device.
   - Device left with standby 1800 s, sleep 3600 s, LED on (user's choice to change).
+- 2026-12-03, step 2: `VibeKeySession` reads standby and sleep on every refresh (start, Mac wake, device back), since another computer can change them; `status.ledMode` only comes from acknowledgments. `change(_:)` throws `deviceOff` without sending when the device is off; otherwise it waits up to 1 s for the acknowledgment and, for timeouts, 1 s for the read-back at the new value, else `notConfirmed`. The status always follows what the device reports, so a failed change leaves the device's value.

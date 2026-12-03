@@ -19,11 +19,57 @@ public struct VibeKeyStatus: Equatable, Sendable {
     public var firmware: String?
     public var serialNumber: String?
     public var standbyTimeoutSeconds: UInt32?
+    /// Idle time before the device powers itself off (its "sleep").
+    public var sleepTimeoutSeconds: UInt32?
+    /// The LED mode, known only from a set acknowledgment: the device can't be queried.
+    public var ledMode: VibeKeyLEDMode?
     /// The device was on but has been silent for a while (asleep or switched
     /// off); `battery` is the last known value.
     public var isStale = false
 
     public init() {}
+}
+
+/// A device setting the app can change (plan 0007: only those confirmed on hardware).
+public enum VibeKeySetting: Equatable, Sendable {
+    case standbyTimeout(seconds: UInt32)
+    case sleepTimeout(seconds: UInt32)
+    case ledMode(VibeKeyLEDMode)
+
+    var command: VibeKeyCommand {
+        switch self {
+        case let .standbyTimeout(seconds): .setStandbyTimeout(seconds: seconds)
+        case let .sleepTimeout(seconds): .setSleepTimeout(seconds: seconds)
+        case let .ledMode(mode): .setLED(mode)
+        }
+    }
+
+    /// The query that reads the value back, when the device has one.
+    var readBack: VibeKeyCommand? {
+        switch self {
+        case .standbyTimeout: .queryStandbyTimeout
+        case .sleepTimeout: .querySleepTimeout
+        case .ledMode: nil
+        }
+    }
+
+    /// Whether `message` reports this setting at this value (acknowledgment or answer).
+    func isReported(by message: VibeKeyMessage) -> Bool {
+        switch (self, message) {
+        case let (.standbyTimeout(expected), .standbyTimeout(seconds)): expected == seconds
+        case let (.sleepTimeout(expected), .sleepTimeout(seconds)): expected == seconds
+        case let (.ledMode(expected), .ledMode(mode)): expected == mode
+        default: false
+        }
+    }
+}
+
+public enum VibeKeySettingError: Error, Equatable, Sendable {
+    /// The VibeKey is off: nothing was sent.
+    case deviceOff
+    /// The device didn't acknowledge the change or read back another value
+    /// (it may be asleep, or just turned on).
+    case notConfirmed
 }
 
 /// Timings for ``VibeKeySession``. Defaults follow spec 0002 and plan 0002.
@@ -36,6 +82,8 @@ public struct VibeKeySessionConfiguration: Sendable {
     public var staleAfter: Duration = .seconds(60)
     /// Battery query interval while the device is active.
     public var batteryPollInterval: Duration = .seconds(180)
+    /// How long a setting change waits for each acknowledgment or read-back.
+    public var settingTimeout: Duration = .seconds(1)
     /// How often timers are evaluated. Local only: ticking sends nothing.
     public var tick: Duration = .seconds(1)
 
@@ -47,7 +95,8 @@ public struct VibeKeySessionConfiguration: Sendable {
 /// Never switches the device to online mode (plan 0002, step 5): it only sends
 /// status queries, at start, on host wake, when the device comes back, and as
 /// a battery poll while the device is active. Nothing is sent while the device
-/// is silent or the Mac is asleep, so the device can sleep normally.
+/// is silent or the Mac is asleep, so the device can sleep normally. Settings
+/// are only written by ``change(_:)``, on the user's request (spec 0007).
 public actor VibeKeySession<C: Clock> where C.Duration == Duration {
     public nonisolated let statusUpdates: AsyncStream<VibeKeyStatus>
     public private(set) var status = VibeKeyStatus()
@@ -64,6 +113,13 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
     private var isHostAsleep = false
     private var refreshTask: Task<Void, Never>?
     private var isClosed = false
+    private var waiters: [Int: Waiter] = [:]
+    private var nextWaiterID = 0
+
+    private struct Waiter {
+        let isMatch: (VibeKeyMessage) -> Bool
+        let continuation: CheckedContinuation<Bool, Never>
+    }
 
     public init(connection: any HIDConnection, clock: C, configuration: VibeKeySessionConfiguration = .init()) {
         self.connection = connection
@@ -110,6 +166,10 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
         tasks.removeAll()
         refreshTask?.cancel()
         refreshTask = nil
+        for waiter in waiters.values {
+            waiter.continuation.resume(returning: false)
+        }
+        waiters.removeAll()
         connection.close()
         continuation.finish()
     }
@@ -128,6 +188,10 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
         updated.power = .on
         apply(message, to: &updated)
         publish(updated)
+        for (id, waiter) in waiters where waiter.isMatch(message) {
+            waiters[id] = nil
+            waiter.continuation.resume(returning: true)
+        }
 
         // The device just came back (switched on, woke up): read everything again.
         if !wasActive, updated.power == .on {
@@ -158,7 +222,11 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
             status.standbyTimeoutSeconds = seconds
         case let .power(isOn):
             status.power = isOn ? .on : .off
-        case .poweredOn, .input, .standby, .sleepTimeout, .micEnabled, .noiseReduction, .ledMode: // settings: plan 0007 step 2
+        case let .sleepTimeout(seconds):
+            status.sleepTimeoutSeconds = seconds
+        case let .ledMode(mode):
+            status.ledMode = mode
+        case .poweredOn, .input, .standby, .micEnabled, .noiseReduction:
             break
         }
     }
@@ -218,9 +286,8 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
         if status.serialNumber == nil {
             commands.append(.querySerial)
         }
-        if status.standbyTimeoutSeconds == nil {
-            commands.append(.queryStandbyTimeout)
-        }
+        // Settings can change elsewhere (another computer): read them each time.
+        commands += [.queryStandbyTimeout, .querySleepTimeout]
 
         lastQueriesAt = clock.now
         lastBatteryQueryAt = clock.now
@@ -231,6 +298,40 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
             }
             send(command)
         }
+    }
+
+    // MARK: - Settings
+
+    /// Writes one setting, then waits for the device to acknowledge it and,
+    /// where it can be queried, to read it back at the new value. The status
+    /// follows what the device reports, so on failure it keeps the device's value.
+    public func change(_ setting: VibeKeySetting) async throws(VibeKeySettingError) {
+        guard !isClosed, status.power != .off else { throw .deviceOff }
+        logger.notice("Changing setting \(String(describing: setting), privacy: .public)")
+        guard await sendAndConfirm(setting.command, setting.isReported) else { throw .notConfirmed }
+        if let readBack = setting.readBack {
+            guard await sendAndConfirm(readBack, setting.isReported) else { throw .notConfirmed }
+        }
+    }
+
+    /// Sends `command` and waits up to `settingTimeout` for a message matching `isMatch`.
+    private func sendAndConfirm(_ command: VibeKeyCommand, _ isMatch: @escaping (VibeKeyMessage) -> Bool) async -> Bool {
+        let id = nextWaiterID
+        nextWaiterID += 1
+        var timeout: Task<Void, Never>?
+        defer { timeout?.cancel() }
+        return await withCheckedContinuation { continuation in
+            waiters[id] = Waiter(isMatch: isMatch, continuation: continuation)
+            timeout = Task { [weak self, clock, configuration] in
+                try? await clock.sleep(for: configuration.settingTimeout)
+                await self?.expire(id)
+            }
+            send(command)
+        }
+    }
+
+    private func expire(_ id: Int) {
+        waiters.removeValue(forKey: id)?.continuation.resume(returning: false)
     }
 
     private func send(_ command: VibeKeyCommand) {
