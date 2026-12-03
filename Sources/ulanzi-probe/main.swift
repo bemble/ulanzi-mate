@@ -105,9 +105,43 @@ if mode == "d100h-ble" {
     exit(0)
 }
 
-guard ["observe", "query", "online", "seize"].contains(mode) else {
-    print("usage: ulanzi-probe observe [seconds] | query | online [seconds] | seize [seconds] | d100h-ble [seconds]")
+guard ["observe", "query", "settings", "set", "online", "seize"].contains(mode) else {
+    print(
+        "usage: ulanzi-probe observe [seconds] | query | settings | set <standby|sleep|mic|noise|led> <value>"
+            + " | online [seconds] | seize [seconds] | d100h-ble [seconds]"
+    )
     exit(mode == "help" ? 0 : 2)
+}
+
+let settingsQueries: [VibeKeyCommand] = [.queryStandbyTimeout, .querySleepTimeout, .queryMicEnabled, .queryNoiseReduction]
+
+/// `set <setting> <value>` → the commands to send (plan 0007 step 1).
+func setCommands(_ words: [String]) -> [VibeKeyCommand]? {
+    guard words.count == 2 else { return nil }
+    let value = words[1]
+    switch words[0] {
+    case "standby": return UInt32(value).map { [.setStandbyTimeout(seconds: $0)] }
+    case "sleep": return UInt32(value).map { [.setSleepTimeout(seconds: $0)] }
+    case "mic": return ["on": true, "off": false][value].map { [.setMicEnabled($0)] }
+    case "noise": return UInt8(value).flatMap { $0 <= 3 ? [.setNoiseReduction($0)] : nil }
+    case "led":
+        if value == "breathing" {
+            return (0 ... 3).map { .setLEDBreathing(channel: $0) }
+        }
+        return ["off": VibeKeyLEDMode.off, "on": .on, "auto": .auto][value].map { [.setLED($0)] }
+    default: return nil
+    }
+}
+
+let pendingSet: [VibeKeyCommand]
+if mode == "set" {
+    guard let commands = setCommands(Array(arguments.dropFirst())) else {
+        print("usage: ulanzi-probe set standby <seconds> | sleep <seconds> | mic on|off | noise 0-3 | led auto|on|off|breathing")
+        exit(2)
+    }
+    pendingSet = commands
+} else {
+    pendingSet = []
 }
 
 let interfaces = await discoverInterfaces()
@@ -164,6 +198,32 @@ case "query":
     }
     log("waiting 3 s for answers…")
     try? await Task.sleep(for: .seconds(3))
+case "settings":
+    for command in settingsQueries {
+        send(command, on: commands)
+        try? await Task.sleep(for: .milliseconds(25))
+    }
+    log("waiting 3 s for answers…")
+    try? await Task.sleep(for: .seconds(3))
+case "set":
+    log("before:")
+    for command in settingsQueries {
+        send(command, on: commands)
+        try? await Task.sleep(for: .milliseconds(25))
+    }
+    try? await Task.sleep(for: .seconds(1))
+    for command in pendingSet {
+        send(command, on: commands)
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+    log("waiting 1 s for any acknowledgment…")
+    try? await Task.sleep(for: .seconds(1))
+    log("after:")
+    for command in settingsQueries {
+        send(command, on: commands)
+        try? await Task.sleep(for: .milliseconds(25))
+    }
+    try? await Task.sleep(for: .seconds(2))
 case "online":
     send(.softwareOnline(false), on: commands)
     try? await Task.sleep(for: .milliseconds(25))

@@ -34,7 +34,7 @@ Everything below is **upstream** unless marked otherwise. Facts verified on our 
 | Microphone noise reduction | Output + query | Levels 0 (off) to 3 (high) |
 | Battery | Query | Voltage, percent, charging, fully-charged |
 | Firmware version, serial number | Query | |
-| Standby and sleep timeouts | Output + query | Factory defaults: standby 300 s, sleep 3600 s |
+| Standby and power-off ("sleep") timeouts | Output + query | Upstream factory defaults: standby 300 s, sleep 3600 s (this unit read 1800 s / 3600 s) |
 | Reboot | Output | |
 
 ## USB / HID identity
@@ -107,17 +107,17 @@ All rows show the plaintext before encryption. Unlisted bytes are `0x00`.
 | Query firmware version | `01 04 04 01` | — |
 | Query serial number | `01 01 0B 01` | — |
 | Query standby timeout | `01 01 2C 01` | — |
-| Set standby timeout | `01 01 2C 02` | `[4..7]` = seconds, UInt32 LE |
+| Set standby timeout | `01 01 2C 02` | `[4..7]` = seconds, UInt32 LE (**confirmed**) |
 | Query sleep timeout | `01 01 42 01` | — |
-| Set sleep timeout | `01 01 42 02` | `[4..7]` = seconds, UInt32 LE |
+| Set sleep timeout | `01 01 42 02` | `[4..7]` = seconds, UInt32 LE (**confirmed**) |
 | Query mic noise reduction | `01 01 90 01` | — |
-| Set mic noise reduction | `01 01 90 04` | `[4]` = level 0…3 |
+| Set mic noise reduction | `01 01 90 04` | `[4]` = level 0…3 (**not confirmed**, see below) |
 | Query mic enabled | `01 01 2A 01` | — |
-| Set mic enabled | `01 01 2A 00` | `[4]` = 1 on, 0 off |
-| LED: solid on | `01 0B 88 04` | `[4]=01 [5]=00 [6]=01` |
-| LED: off | `01 0B 88 04` | `[4]=01 [5]=00 [6]=00` |
-| LED: auto (factory) | `01 0B 88 04` | `[4]=01 [5]=00 [6]=02` |
-| LED: breathing | `01 0B 88 04` | `[4]=7C [5]=channel (0…3)`, then 4 groups of 5 bytes starting at byte 8: `02 0A 02 02 02` |
+| Set mic enabled | `01 01 2A 00` | `[4]` = 1 on, 0 off (**doesn't stick**, see below) |
+| LED: solid on | `01 0B 88 04` | `[4]=01 [5]=00 [6]=01` (**confirmed**: steady white, all four) |
+| LED: off | `01 0B 88 04` | `[4]=01 [5]=00 [6]=00` (**confirmed**) |
+| LED: auto (factory) | `01 0B 88 04` | `[4]=01 [5]=00 [6]=02` (**confirmed**: dark at rest) |
+| LED: breathing | `01 0B 88 04` | `[4]=7C [5]=channel (0…3)`, then 4 groups of 5 bytes starting at byte 8: `02 0A 02 02 02` (acknowledged, but looks like steady on) |
 | Hooks mode | `01 0B 89 04` | `[4]` = 1 on, 0 off |
 | Audio-button system mode | `01 06 51 04` | `[4]` = 1 on, 0 off |
 | Reboot | `01 01 0C 00` | — |
@@ -181,6 +181,10 @@ Responses mirror the query header with bit 7 set on byte 0 (`0x81 …`).
 | `81 01 42`, `byte3 & 0x11 == 0x11` | Sleep timeout | `[4..7]` seconds, UInt32 LE |
 | `81 01 90`, `byte3 & 0x11 == 0x11` | Mic noise reduction | `[4]` level |
 | `81 01 2A`, `byte3 & 0x11 == 0x11` | Mic enabled | `[4]` ≠ 0 |
+| `81 01 2C` / `81 01 42`, `byte3 == 0x12` | Standby / sleep **set acknowledgment** | `[4..7]` new seconds, UInt32 LE (**confirmed**) |
+| `81 0B 88 14 01 00` | LED **set acknowledgment** | `[6]` mode: 0 off, 1 on, 2 auto (**confirmed**; there's no LED query) |
+| `81 0B 88 14 7C` | LED breathing acknowledgment | `[5]` channel, then the pattern echoed |
+| `81 01 2A 10` | Mic set echo | `[4]` value sent; the next query still read 0 |
 | `81 04 04` | Firmware version | `[10].[11].[12]` = major.minor.patch |
 | `81 01 0B` | Serial number chunk | `[4]` chunk length, `[5]` segment index, `[6…]` ASCII. Join segments in index order; reject non-printable chunks. |
 
@@ -195,6 +199,16 @@ From `ulanzi-probe` on 2026-11-30 (AU05, firmware 4.4.2, dongle at location `0x8
 - **confirmed:** serial-number chunks may be sent **several times** (each segment was received 2–3 times); assembly must be idempotent.
 - **confirmed:** the standby timeout on this unit read **1800 s**, so the 300 s "factory default" isn't universal. Read it from the device.
 
+From `ulanzi-probe settings` / `set` on 2026-12-03, with the user watching the device (plan 0007):
+
+- **confirmed:** **standby** = the LED ring turns off; **any key wakes it**, and that press only wakes it (no key is sent). Set to 60 s, it entered standby after a minute idle.
+- **confirmed:** the **sleep** timeout **powers the VibeKey off**: it then needs a long press on the power button. Set to 120 s, it powered off two minutes after its last use. "Never" (0 or `0xFFFFFFFF`) was **not tried**: 0 might power it off at once.
+- **confirmed:** both timeouts survive a power cycle; sets are acknowledged with byte 3 = `0x12` echoing the new value.
+- **confirmed:** LED **off**, **on** (steady white, all four) and **auto** work and are acknowledged; the mode survives a power cycle. In **auto** the ring stayed dark at rest and didn't react to keys or the knob. In **off** it occasionally blinked. There's no LED query, so the current mode can't be read.
+- **confirmed:** commands sent while the device is **asleep or just powered on** may get no answer and do nothing; resend once it answers queries.
+- **not confirmed:** **mic enabled** read 0 while macOS used the VibeKey as its default input (USB `AU05`, 2 channels). Setting it to 1 got an echo (`81 01 2A 10 01`) but the next query still read 0. It isn't the USB microphone; its meaning is unknown. **Noise reduction** answers `00 64 00 64` (level 0, then two unknown `0x64` = 100 values); its set wasn't tried, as it belongs to the same unknown microphone path.
+- **LED breathing** with the documented pattern looked like a steady light.
+
 Captured plaintexts (first 16 bytes):
 
 ```
@@ -203,6 +217,11 @@ firmware  81 04 04 11 41 00 00 28 28 01 04 04 02 26 08 13   4.4.2
 serial 0  81 01 0B 11 0A 00 43 34 44 33 35 49 30 31 38 55   "C4D35I018U"
 serial 1  81 01 0B 11 07 01 33 36 37 37 36 30 35 00 00 00   "3677605"
 standby   81 01 2C 11 08 07 00 00 00 00 00 00 00 00 00 00   1800 s
+sleep     81 01 42 11 10 0E 00 00 00 00 00 00 00 00 00 00   3600 s
+set ack   81 01 2C 12 3C 00 00 00 00 00 00 00 00 00 00 00   standby set to 60 s
+mic       81 01 2A 11 00 00 00 00 00 00 00 00 00 00 00 00   0
+noise     81 01 90 11 00 64 00 64 00 00 00 00 00 00 00 00   level 0
+led ack   81 0B 88 14 01 00 01 00 00 00 00 00 00 00 00 00   on
 ```
 
 ## Composite keyboard / mouse / media interface

@@ -158,7 +158,7 @@ public actor VibeKeySession<C: Clock> where C.Duration == Duration {
             status.standbyTimeoutSeconds = seconds
         case let .power(isOn):
             status.power = isOn ? .on : .off
-        case .poweredOn, .input, .standby:
+        case .poweredOn, .input, .standby, .sleepTimeout, .micEnabled, .noiseReduction, .ledMode: // settings: plan 0007 step 2
             break
         }
     }

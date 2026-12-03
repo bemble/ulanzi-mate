@@ -35,6 +35,11 @@ public enum VibeKeyMessage: Equatable, Sendable {
     case firmware(String)
     case serialChunk(segment: Int, text: String)
     case standbyTimeout(seconds: UInt32)
+    case sleepTimeout(seconds: UInt32)
+    case micEnabled(Bool)
+    case noiseReduction(level: Int)
+    /// Acknowledgment of a ``VibeKeyCommand/setLED(_:)``; the mode can't be queried.
+    case ledMode(VibeKeyLEDMode)
 
     public init?(plaintext bytes: [UInt8]) {
         guard bytes.count >= 2 else { return nil }
@@ -72,8 +77,7 @@ public enum VibeKeyMessage: Equatable, Sendable {
         case (0x04, 0x04): Self.firmware(bytes)
         case (0x01, 0x0B): Self.serialChunk(bytes)
         case (0x01, 0x02): Self.battery(bytes)
-        case (0x01, 0x2C): Self.standbyTimeout(bytes)
-        default: nil
+        default: Self.setting(bytes)
         }
         guard let message else { return nil }
         self = message
@@ -115,9 +119,37 @@ public enum VibeKeyMessage: Equatable, Sendable {
         ))
     }
 
-    private static func standbyTimeout(_ bytes: [UInt8]) -> Self? {
-        guard bytes[3] & 0x11 == 0x11, bytes.count >= 8 else { return nil }
-        return .standbyTimeout(seconds: uint32(bytes, at: 4))
+    /// Device settings: query answers and set acknowledgments (plan 0007).
+    private static func setting(_ bytes: [UInt8]) -> Self? {
+        switch (bytes[1], bytes[2]) {
+        case (0x01, 0x2C): timeout(bytes).map(standbyTimeout)
+        case (0x01, 0x42): timeout(bytes).map(sleepTimeout)
+        case (0x01, 0x2A): answer(bytes).map { .micEnabled($0 != 0) }
+        case (0x01, 0x90): answer(bytes).map { .noiseReduction(level: Int($0)) }
+        case (0x0B, 0x88): ledMode(bytes)
+        default: nil
+        }
+    }
+
+    /// Seconds of a standby or sleep timeout answer, or of a set's
+    /// acknowledgment (byte 3 `0x12`), which echoes the new value.
+    private static func timeout(_ bytes: [UInt8]) -> UInt32? {
+        guard bytes[3] & 0x11 == 0x11 || bytes[3] == 0x12, bytes.count >= 8 else { return nil }
+        return uint32(bytes, at: 4)
+    }
+
+    /// LED acknowledgment: `81 0B 88 14 01 00 <mode>` (breathing acks don't match).
+    private static func ledMode(_ bytes: [UInt8]) -> Self? {
+        guard bytes.count >= 7, bytes[3] == 0x14, bytes[4] == 0x01, bytes[5] == 0x00,
+              let mode = VibeKeyLEDMode(rawValue: bytes[6])
+        else { return nil }
+        return .ledMode(mode)
+    }
+
+    /// The one-byte value of a query answer.
+    private static func answer(_ bytes: [UInt8]) -> UInt8? {
+        guard bytes[3] & 0x11 == 0x11, bytes.count >= 5 else { return nil }
+        return bytes[4]
     }
 
     private static func uint16(_ bytes: [UInt8], at offset: Int) -> UInt16 {
