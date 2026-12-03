@@ -33,6 +33,7 @@ for base in [16, 32, 128, 256, 512] {
     try render(size: base).write(to: iconset.appending(path: "icon_\(base)x\(base).png"))
     try render(size: base * 2).write(to: iconset.appending(path: "icon_\(base)x\(base)@2x.png"))
 }
+
 let iconutil = try Process.run(URL(filePath: "/usr/bin/iconutil"), arguments: ["-c", "icns", iconset.path, "-o", output.path])
 iconutil.waitUntilExit()
 print(iconutil.terminationStatus == 0 ? "Wrote \(output.path)" : "iconutil failed")
