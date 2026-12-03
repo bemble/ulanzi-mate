@@ -51,6 +51,12 @@ struct DeviceSettingsEditorTests {
         #expect(stored.merging(status) == VibeKeyDeviceSettings(standbySeconds: 1800, turnOffSeconds: 600, ledMode: .on))
     }
 
+    @Test func automaticOnlyShowsWhenCurrent() {
+        #expect(DeviceSettingsEditor.ledChoices(current: nil) == [.on, .off])
+        #expect(DeviceSettingsEditor.ledChoices(current: .off) == [.on, .off])
+        #expect(DeviceSettingsEditor.ledChoices(current: .auto) == [.on, .off, .auto])
+    }
+
     @Test func factoryValues() {
         #expect(DeviceSettingsEditor.factory == [.standbyTimeout(seconds: 300), .sleepTimeout(seconds: 3600), .ledMode(.auto)])
     }

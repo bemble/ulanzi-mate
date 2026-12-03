@@ -29,7 +29,7 @@ struct VibeKeyDeviceSection: View {
                 get: { settings.ledMode },
                 set: { mode in mode.map { change(.ledMode($0)) } }
             )) {
-                ForEach(DeviceSettingsEditor.ledChoices, id: \.self) {
+                ForEach(DeviceSettingsEditor.ledChoices(current: settings.ledMode), id: \.self) {
                     Text(DeviceSettingsEditor.label($0)).tag(Optional($0))
                 }
             }
@@ -52,8 +52,7 @@ struct VibeKeyDeviceSection: View {
                 }
                 Text("""
                 Standby turns the LED ring off; any key wakes the VibeKey, without sending that key. \
-                Turn off powers the VibeKey off: hold its power button to turn it on again. \
-                Automatic keeps the LED ring dark at rest.
+                Turn off powers the VibeKey off: hold its power button to turn it on again.
                 """)
                 .foregroundStyle(.secondary)
             }
@@ -65,7 +64,7 @@ struct VibeKeyDeviceSection: View {
         ) {
             Button("Restore") { restore() }
         } message: {
-            Text("Standby after 5 min, turn off after 1 h, LED ring automatic.")
+            Text("Standby after 5 min, turn off after 1 h, LED ring in its factory mode (dark).")
         }
     }
 

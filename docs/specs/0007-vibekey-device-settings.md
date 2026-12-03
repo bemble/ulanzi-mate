@@ -23,10 +23,10 @@ On the VibeKey page, above the controls, a **Device** section (the controls beco
 | --- | --- | --- |
 | Standby after | Menu | 1, 5, 10, 30 min, 1 h (plus the device's current value if it's another) |
 | Turn off after | Menu | 10, 30 min, 1, 2, 4, 8 h (plus the device's current value if it's another) |
-| LED ring | Menu | Automatic (factory), On, Off |
+| LED ring | Menu | On, Off (plus "Factory (dark)" when that's the current mode) |
 
 - **Standby** turns the LED ring off; any key wakes the VibeKey, and that press only wakes it. **Turn off after** powers the VibeKey off; it then needs a long press on the power button. Each menu says so in a short note. There's no "Never": it couldn't be tested safely.
-- The **LED ring** mode can't be read from the device: the menu shows the mode last set from this Mac, or none until one is set. **Automatic** keeps the ring dark at rest.
+- The **LED ring** mode can't be read from the device: the menu shows the mode last set from this Mac, or none until one is set. The factory mode (Automatic) keeps the ring dark without Ulanzi's own app, like Off, so it isn't offered; it shows only after Restore factory settings.
 - Microphone, noise reduction and breathing LEDs were checked on the device and are left out (plan 0007 › Notes).
 - Values shown are **read from the device** when the page opens and when the VibeKey reconnects. Nothing is assumed (the standby default read 1800 s on this unit, not the documented 300 s).
 - A change is **sent at once** and read back to confirm. If the device doesn't confirm, the setting returns to the device's value and a short message says so.

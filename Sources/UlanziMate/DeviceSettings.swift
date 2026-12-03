@@ -62,7 +62,14 @@ final class InMemoryVibeKeyDeviceSettingsStore: VibeKeyDeviceSettingsStore, @unc
 enum DeviceSettingsEditor {
     static let standbyChoices: [UInt32] = [60, 300, 600, 1800, 3600]
     static let turnOffChoices: [UInt32] = [600, 1800, 3600, 7200, 14400, 28800]
-    static let ledChoices: [VibeKeyLEDMode] = [.auto, .on, .off]
+    /// Automatic is left out: without Ulanzi's own app it keeps the ring dark,
+    /// like Off. It only shows when it's the current mode (after a restore).
+    static let ledChoices: [VibeKeyLEDMode] = [.on, .off]
+
+    static func ledChoices(current: VibeKeyLEDMode?) -> [VibeKeyLEDMode] {
+        guard let current, !ledChoices.contains(current) else { return ledChoices }
+        return ledChoices + [current]
+    }
 
     /// Factory values (vibekey.md: standby 300 s, sleep 3600 s, LED automatic).
     static let factory: [VibeKeySetting] = [.standbyTimeout(seconds: 300), .sleepTimeout(seconds: 3600), .ledMode(.auto)]
@@ -93,7 +100,7 @@ enum DeviceSettingsEditor {
 
     static func label(_ mode: VibeKeyLEDMode) -> String {
         switch mode {
-        case .auto: "Automatic"
+        case .auto: "Factory (dark)"
         case .on: "On"
         case .off: "Off"
         }
