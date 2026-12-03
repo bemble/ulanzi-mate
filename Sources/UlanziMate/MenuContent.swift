@@ -74,8 +74,8 @@ struct MenuContent: View {
     }
 
     private func showAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(nil)
+        openWindow(id: AboutView.windowID)
+        NSApp.activate()
     }
 }
 

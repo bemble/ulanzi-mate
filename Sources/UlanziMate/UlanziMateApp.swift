@@ -47,6 +47,12 @@ struct UlanziMateApp: App {
             SettingsView(model: model, input: input)
         }
         .windowResizability(.contentMinSize)
+
+        Window("About Ulanzi Mate", id: AboutView.windowID) {
+            AboutView()
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
     }
 }
 
