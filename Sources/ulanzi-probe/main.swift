@@ -174,8 +174,9 @@ for (match, connection) in connections {
 
 var heartbeat: Task<Void, Never>?
 
+/// Exits; declared as returning so older Swift (CI) can type the interrupt handler.
 @MainActor
-func finish() -> Never {
+func finish() {
     heartbeat?.cancel()
     if mode == "online" {
         send(.softwareOnline(false), on: commands)
@@ -187,7 +188,7 @@ func finish() -> Never {
 
 signal(SIGINT, SIG_IGN)
 let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-interrupt.setEventHandler { MainActor.assumeIsolated { () -> Void in finish() } }
+interrupt.setEventHandler { MainActor.assumeIsolated { finish() } }
 interrupt.resume()
 
 switch mode {
