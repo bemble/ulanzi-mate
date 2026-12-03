@@ -22,7 +22,7 @@ struct SettingsView: View {
         } detail: {
             switch selection {
             case .vibeKey:
-                VibeKeySettings(input: input)
+                VibeKeySettings(model: model, input: input)
             case .d100h:
                 ContentUnavailableView(
                     "Coming soon",
@@ -46,8 +46,9 @@ struct SettingsView: View {
     }
 }
 
-/// The VibeKey page: profile picker and the ten triggers.
+/// The VibeKey page: device settings, profile picker and the ten triggers.
 struct VibeKeySettings: View {
+    let model: AppModel
     let input: InputController
     @State private var profile: ProfileSelection = .global
     @State private var recording: Trigger?
@@ -66,6 +67,7 @@ struct VibeKeySettings: View {
                     }
                 }
             }
+            VibeKeyDeviceSection(model: model)
             Section {
                 HStack {
                     Picker("Profile", selection: $profile) {

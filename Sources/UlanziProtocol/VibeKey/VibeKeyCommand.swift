@@ -78,7 +78,7 @@ public enum VibeKeyCommand: Equatable, Sendable, CustomStringConvertible {
 }
 
 /// LED ring modes set by ``VibeKeyCommand/setLED(_:)`` (breathing is per channel).
-public enum VibeKeyLEDMode: UInt8, CaseIterable, Sendable {
+public enum VibeKeyLEDMode: UInt8, CaseIterable, Codable, Sendable {
     case off = 0x00
     case on = 0x01
     /// Factory: the firmware drives the LEDs.

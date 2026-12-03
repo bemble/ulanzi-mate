@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UlanziDevices
+import UlanziProtocol
 import UlanziTransport
 
 /// App state shown in the menu: connected devices and the permission status.
@@ -11,6 +12,8 @@ final class AppModel {
     private(set) var permissionStatus: InputMonitoringStatus
     /// Status of the first connected VibeKey, if a session is open.
     private(set) var vibeKeyStatus: VibeKeyStatus?
+    /// The VibeKey's own settings as last reported, kept across launches (spec 0007).
+    private(set) var vibeKeyDeviceSettings: VibeKeyDeviceSettings
     /// Device models that have connected at least once, remembered across launches.
     private(set) var knownModels: Set<DeviceModel>
     /// Battery and device information of the D100H, read over Bluetooth LE.
@@ -26,6 +29,7 @@ final class AppModel {
     private let permissionPollInterval: Duration
     private let openVibeKey: VibeKeyOpener
     private let knownDevicesStore: any KnownDevicesStore
+    private let deviceSettingsStore: any VibeKeyDeviceSettingsStore
     private let bluetooth: any BLEBatteryReader
     /// Receives the VibeKey's composite interface, to override its controls.
     private let input: InputController?
@@ -40,6 +44,7 @@ final class AppModel {
     /// and in order, so a wake can never overtake the sleep before it.
     private struct OpenVibeKey {
         let id: DiscoveredDevice.ID
+        let monitor: any VibeKeyMonitor
         let commands: AsyncStream<SessionCommand>.Continuation
         let statusTask: Task<Void, Never>
     }
@@ -53,6 +58,7 @@ final class AppModel {
         permission: any InputMonitoringPermission,
         permissionPollInterval: Duration = .seconds(2),
         knownDevicesStore: any KnownDevicesStore = InMemoryKnownDevicesStore(),
+        deviceSettingsStore: any VibeKeyDeviceSettingsStore = InMemoryVibeKeyDeviceSettingsStore(),
         bluetooth: any BLEBatteryReader = FakeBLEBatteryReader(),
         input: InputController? = nil,
         openVibeKey: @escaping VibeKeyOpener
@@ -61,6 +67,8 @@ final class AppModel {
         self.knownDevicesStore = knownDevicesStore
         self.bluetooth = bluetooth
         knownModels = knownDevicesStore.load()
+        self.deviceSettingsStore = deviceSettingsStore
+        vibeKeyDeviceSettings = deviceSettingsStore.load()
         self.discovery = discovery
         self.permission = permission
         self.permissionPollInterval = permissionPollInterval
@@ -175,9 +183,10 @@ final class AppModel {
         let statusTask = Task { [weak self] in
             for await status in monitor.statusUpdates {
                 self?.vibeKeyStatus = status
+                self?.remember(status)
             }
         }
-        vibeKey = OpenVibeKey(id: id, commands: continuation, statusTask: statusTask)
+        vibeKey = OpenVibeKey(id: id, monitor: monitor, commands: continuation, statusTask: statusTask)
     }
 
     private func closeVibeKey() {
@@ -187,6 +196,28 @@ final class AppModel {
         current.statusTask.cancel()
         current.commands.yield(.close)
         current.commands.finish()
+    }
+
+    // MARK: - VibeKey device settings
+
+    /// Writes one setting to the VibeKey; the device confirms it or the call throws.
+    func changeVibeKeySetting(_ setting: VibeKeySetting) async throws(VibeKeySettingError) {
+        guard let monitor = vibeKey?.monitor else { throw .deviceOff }
+        try await monitor.change(setting)
+    }
+
+    /// Sets every setting back to its factory value, one at a time; stops at the first failure.
+    func restoreVibeKeyFactorySettings() async throws(VibeKeySettingError) {
+        for setting in DeviceSettingsEditor.factory {
+            try await changeVibeKeySetting(setting)
+        }
+    }
+
+    private func remember(_ status: VibeKeyStatus) {
+        let updated = vibeKeyDeviceSettings.merging(status)
+        guard updated != vibeKeyDeviceSettings else { return }
+        vibeKeyDeviceSettings = updated
+        deviceSettingsStore.save(updated)
     }
 
     /// Number of connected units of `model`.

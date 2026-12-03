@@ -6,6 +6,8 @@ public protocol VibeKeyMonitor: Sendable {
     func hostWillSleep() async
     func hostDidWake() async
     func close() async
+    /// Writes one device setting and waits for the device to confirm it.
+    func change(_ setting: VibeKeySetting) async throws(VibeKeySettingError)
 }
 
 extension VibeKeySession: VibeKeyMonitor {}

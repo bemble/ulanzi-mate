@@ -60,6 +60,16 @@ private final class FakeVibeKeyMonitor: VibeKeyMonitor {
         continuation.finish()
     }
 
+    /// Set to make ``change(_:)`` fail.
+    let changeError = Mutex<VibeKeySettingError?>(nil)
+
+    func change(_ setting: VibeKeySetting) async throws(VibeKeySettingError) {
+        record("change \(setting)")
+        if let error = changeError.withLock({ $0 }) {
+            throw error
+        }
+    }
+
     private func record(_ event: String) {
         recorded.withLock { $0.append(event) }
     }
@@ -94,12 +104,14 @@ private func makeModel(
     discovery: FakeDeviceDiscovery = FakeDeviceDiscovery(),
     permission: FakePermission = FakePermission(.granted),
     permissionPollInterval: Duration = .seconds(2),
-    opener: FakeOpener = FakeOpener()
+    opener: FakeOpener = FakeOpener(),
+    deviceSettingsStore: InMemoryVibeKeyDeviceSettingsStore = InMemoryVibeKeyDeviceSettingsStore()
 ) -> AppModel {
     AppModel(
         discovery: discovery,
         permission: permission,
         permissionPollInterval: permissionPollInterval,
+        deviceSettingsStore: deviceSettingsStore,
         openVibeKey: { try opener.open($0) }
     )
 }
@@ -164,6 +176,71 @@ struct AppModelTests {
         opener.monitors[7]?.continuation.yield(status)
         await waitUntil { model.vibeKeyStatus?.firmware == "4.4.2" }
         model.stop()
+    }
+
+    // MARK: - VibeKey device settings (spec 0007)
+
+    @Test func deviceSettingsAreRememberedAcrossLaunches() async {
+        let discovery = FakeDeviceDiscovery()
+        let opener = FakeOpener()
+        let store = InMemoryVibeKeyDeviceSettingsStore(VibeKeyDeviceSettings(ledMode: .on))
+        let model = makeModel(discovery: discovery, opener: opener, deviceSettingsStore: store)
+        #expect(model.vibeKeyDeviceSettings.ledMode == .on, "last known values before any device")
+        model.start()
+        discovery.send(.attached(device(7, .vibeKey, location: 1)))
+        await waitUntil { opener.monitors[7] != nil }
+
+        var status = VibeKeyStatus()
+        status.power = .on
+        status.standbyTimeoutSeconds = 1800
+        status.sleepTimeoutSeconds = 3600
+        opener.monitors[7]?.continuation.yield(status)
+        await waitUntil { model.vibeKeyDeviceSettings.turnOffSeconds == 3600 }
+        #expect(store.stored == VibeKeyDeviceSettings(standbySeconds: 1800, turnOffSeconds: 3600, ledMode: .on))
+
+        discovery.send(.removed(.init(7)))
+        await waitUntil { model.vibeKeyStatus == nil }
+        #expect(model.vibeKeyDeviceSettings.standbySeconds == 1800, "kept while the device is gone")
+        model.stop()
+    }
+
+    @Test func changesGoToTheSession() async throws {
+        let discovery = FakeDeviceDiscovery()
+        let opener = FakeOpener()
+        let model = makeModel(discovery: discovery, opener: opener)
+        model.start()
+        discovery.send(.attached(device(7, .vibeKey, location: 1)))
+        await waitUntil { opener.monitors[7]?.events == ["start"] }
+
+        try await model.changeVibeKeySetting(.ledMode(.off))
+        try await model.restoreVibeKeyFactorySettings()
+        #expect(opener.monitors[7]?.events == [
+            "start",
+            "change ledMode(UlanziProtocol.VibeKeyLEDMode.off)",
+            "change standbyTimeout(seconds: 300)",
+            "change sleepTimeout(seconds: 3600)",
+            "change ledMode(UlanziProtocol.VibeKeyLEDMode.auto)"
+        ])
+        model.stop()
+    }
+
+    @Test func restoreStopsAtTheFirstFailure() async {
+        let discovery = FakeDeviceDiscovery()
+        let opener = FakeOpener()
+        let model = makeModel(discovery: discovery, opener: opener)
+        model.start()
+        discovery.send(.attached(device(7, .vibeKey, location: 1)))
+        await waitUntil { opener.monitors[7]?.events == ["start"] }
+        opener.monitors[7]?.changeError.withLock { $0 = .notConfirmed }
+
+        await #expect(throws: VibeKeySettingError.notConfirmed) { try await model.restoreVibeKeyFactorySettings() }
+        #expect(opener.monitors[7]?.events.count == 2)
+        model.stop()
+    }
+
+    @Test func changeWithoutASessionIsDeviceOff() async {
+        let model = makeModel()
+        await #expect(throws: VibeKeySettingError.deviceOff) { try await model.changeVibeKeySetting(.ledMode(.on)) }
     }
 
     @Test func removingTheVibeKeyClosesItsSession() async {

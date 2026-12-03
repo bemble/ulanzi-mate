@@ -22,6 +22,7 @@ struct UlanziMateApp: App {
             discovery: IOKitDeviceDiscovery(),
             permission: SystemInputMonitoringPermission(),
             knownDevicesStore: UserDefaultsKnownDevicesStore(),
+            deviceSettingsStore: UserDefaultsVibeKeyDeviceSettingsStore(),
             bluetooth: CoreBluetoothBatteryReader(),
             input: input,
             openVibeKey: { id in
