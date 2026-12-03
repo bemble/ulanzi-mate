@@ -13,6 +13,7 @@ enum SystemFunctionPerformer {
         }
         switch function {
         case .dictation: pressFrontmostMenuItem(identifier: "startDictation:")
+        case .dictationLanguage: Task.detached { await switchDictationLanguage() }
         case .missionControl: runMissionControl(arguments: [])
         case .showDesktop: runMissionControl(arguments: ["1"])
         case .spotlight: tapShortcut(spotlightShortcut)
@@ -91,6 +92,50 @@ enum SystemFunctionPerformer {
                 }
             }
         }
+    }
+
+    // MARK: - Dictation language
+
+    /// Picks the next dictation language in the dictation popup, as a click on
+    /// its language label then on a language would. The popup is a dialog of
+    /// the frontmost app with `DictationLanguage` buttons, described by locale
+    /// (`en_US`): one while collapsed (the current language), one per language
+    /// once expanded. Does nothing while dictation is off (plan 0005 › Notes).
+    static func switchDictationLanguage() async {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        var buttons = dictationLanguageButtons(app)
+        guard let current = buttons.first.flatMap({ string($0, kAXDescriptionAttribute) }) else { return }
+        if buttons.count == 1 {
+            AXUIElementPerformAction(buttons[0], kAXPressAction as CFString)
+            for _ in 0 ..< 20 {
+                try? await Task.sleep(for: .milliseconds(50))
+                buttons = dictationLanguageButtons(app)
+                if buttons.count > 1 {
+                    break
+                }
+            }
+        }
+        let languages = buttons.compactMap { button in string(button, kAXDescriptionAttribute).map { (button, $0) } }
+        guard languages.count > 1 else { return }
+        // The expanded list starts with the current language; take the one after it.
+        let index = languages.firstIndex { $0.1 == current } ?? 0
+        AXUIElementPerformAction(languages[(index + 1) % languages.count].0, kAXPressAction as CFString)
+    }
+
+    private static func dictationLanguageButtons(_ app: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let windows = value as? [AXUIElement]
+        else { return [] }
+        for window in windows where string(window, kAXSubroleAttribute) == kAXDialogSubrole {
+            let buttons = children(window).filter { string($0, kAXIdentifierAttribute) == "DictationLanguage" }
+            if !buttons.isEmpty {
+                return buttons
+            }
+        }
+        return []
     }
 
     private static func element(_ element: AXUIElement, _ attribute: String) -> AXUIElement? {

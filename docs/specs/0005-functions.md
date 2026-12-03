@@ -33,11 +33,12 @@ Many things people want on a macro pad aren't shortcuts: play/pause, volume on a
 | Sound | Volume up, Volume down, Mute |
 | Display | Brightness up, Brightness down |
 | Scroll | Scroll up, Scroll down, Scroll left, Scroll right |
-| System | Start/stop dictation, Mission Control, Show desktop, Spotlight, Lock screen |
+| System | Start/stop dictation, Switch dictation language, Mission Control, Show desktop, Spotlight, Lock screen |
 
 - **Media, sound and display** behave exactly like the keys of an Apple keyboard: they control the app that owns media playback, and volume and brightness show the system indicator.
 - **Scroll** moves the content under the pointer by one step in the named direction (the same amount as the VibeKey's factory knob step). The direction is about the content, as with a mouse wheel, and follows the "Natural scrolling" setting like a mouse does. This lets a knob scroll the other way, or sideways.
 - **Start/stop dictation** starts (and, pressed again, stops) macOS dictation in the focused text field, like the dictation key of an Apple keyboard. Dictation must be enabled in System Settings → Keyboard. If macOS doesn't allow the app to start it directly, the function instead sends the dictation shortcut set in System Settings, and Settings explains how to choose one when none is set.
+- **Switch dictation language**, while dictation is on, switches to the next dictation language enabled in System Settings, as choosing it from the language label of the dictation popup would (French ↔ English with two). While dictation is off, it does nothing.
 - **Mission Control, Show desktop, Spotlight** behave like their keys or default shortcuts, and keep working if the user changed those shortcuts.
 - **Lock screen** locks the Mac immediately.
 
@@ -66,11 +67,12 @@ Functions need the same Accessibility permission as shortcuts (spec 0004 › Per
 2. K2 → Play/Pause plays and pauses Music (or the app playing media).
 3. Knob left → Scroll up and knob right → Scroll down reverse the factory scroll direction, with natural scrolling on and off.
 4. K1 → Start/stop dictation starts dictation in a text field, and a second press stops it.
-5. Mission Control, Show desktop, Spotlight and Lock screen each do what their name says.
-6. An app profile can set a trigger to a function, and it applies only in that app.
-7. A mappings file from spec 0004 loads unchanged; a file with an unknown function loads, with that trigger on Factory.
-8. The function catalog and how it's performed live outside any device-specific code, so the D100H can use it as is.
-9. Encoding, decoding and resolution of functions are covered by tests.
+5. K1 long press → Switch dictation language, during dictation, switches between the enabled languages.
+6. Mission Control, Show desktop, Spotlight and Lock screen each do what their name says.
+7. An app profile can set a trigger to a function, and it applies only in that app.
+8. A mappings file from spec 0004 loads unchanged; a file with an unknown function loads, with that trigger on Factory.
+9. The function catalog and how it's performed live outside any device-specific code, so the D100H can use it as is.
+10. Encoding, decoding and resolution of functions are covered by tests.
 
 ## Open questions
 

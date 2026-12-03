@@ -16,6 +16,7 @@ status: in-progress
 - [x] 2. **Mapper and poster**: a function fires once per trigger. Scroll functions become scroll events (new horizontal scroll), the others a `.function` event performed by `SystemFunctionPerformer`:
   - media, sound, display: `NX_SUBTYPE_AUX_CONTROL_BUTTONS` system events, as Apple keyboards send;
   - dictation: press the front app's menu item with identifier `startDictation:` through Accessibility;
+  - dictation language: press the dictation popup's `DictationLanguage` buttons (label, then the next language);
   - Mission Control / Show desktop: run Mission Control's executable (no argument / `1`);
   - Spotlight: the user's shortcut from symbolic hot key 64, ⌘Space by default;
   - Lock screen: ⌃⌘Q.
@@ -28,12 +29,13 @@ status: in-progress
 
 | Spec criterion | Covered by |
 | --- | --- |
-| 1–6 behavior | manual (step 4) |
-| 7 compatibility | coding tests (step 1) |
-| 8 device-agnostic | `SystemFunction` / `SystemFunctionPerformer` in `UlanziActions` (step 2) |
-| 9 tests | steps 1–3 |
+| 1–7 behavior | manual (step 4) |
+| 8 compatibility | coding tests (step 1) |
+| 9 device-agnostic | `SystemFunction` / `SystemFunctionPerformer` in `UlanziActions` (step 2) |
+| 10 tests | steps 1–3 |
 
 ## Notes
 
 _(append-only, record discoveries during execution)_
 - 2026-12-03, step 4: a synthetic `0xB0` key (the dictation key of recent Apple keyboards) does nothing: K1 went silent. AppKit adds "Start Dictation" to Edit menus with the identifier `startDictation:` in every language (checked with a test menu; this Mac is in French), and Accessibility exposes it as `AXIdentifier`, so the app presses that item in the front app. Apps without the item get nothing (shortcut fallback still to do if needed).
+- 2026-12-03, step 4: the dictation language is saved in `com.apple.speech.recognition.AppleSpeechRecognition.prefs` (`DictationIMNetworkBasedLocaleIdentifier`, `DictationIMPreferredLanguageIdentifiers`), but the running `DictationIM` ignores outside writes, even with its prefs notification posted, and choosing a language in the popup restarts it (SIP forbids restarting it from outside). The popup is an `AXDialog` of the frontmost app holding `DictationIndicator` and `DictationLanguage` buttons (description = locale, `en_US`); pressing the label adds one `DictationLanguage` button per language. Switch dictation language presses those. Escape doesn't close the expanded list; picking a language does.

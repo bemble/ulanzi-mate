@@ -5,7 +5,7 @@ public enum SystemFunction: String, CaseIterable, Codable, Sendable {
     case volumeUp, volumeDown, mute
     case brightnessUp, brightnessDown
     case scrollUp, scrollDown, scrollLeft, scrollRight
-    case dictation, missionControl, showDesktop, spotlight, lockScreen
+    case dictation, dictationLanguage, missionControl, showDesktop, spotlight, lockScreen
 
     public enum Category: String, CaseIterable, Sendable {
         case media = "Media"
@@ -21,7 +21,7 @@ public enum SystemFunction: String, CaseIterable, Codable, Sendable {
         case .volumeUp, .volumeDown, .mute: .sound
         case .brightnessUp, .brightnessDown: .display
         case .scrollUp, .scrollDown, .scrollLeft, .scrollRight: .scroll
-        case .dictation, .missionControl, .showDesktop, .spotlight, .lockScreen: .system
+        case .dictation, .dictationLanguage, .missionControl, .showDesktop, .spotlight, .lockScreen: .system
         }
     }
 
@@ -40,6 +40,7 @@ public enum SystemFunction: String, CaseIterable, Codable, Sendable {
         case .scrollLeft: "Scroll left"
         case .scrollRight: "Scroll right"
         case .dictation: "Start/stop dictation"
+        case .dictationLanguage: "Switch dictation language"
         case .missionControl: "Mission Control"
         case .showDesktop: "Show desktop"
         case .spotlight: "Spotlight"
