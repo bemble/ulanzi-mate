@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Builds UlanziMate in release mode and assembles "Ulanzi Mate.app" in .build/.
-# Signs ad hoc by default; set SIGN_IDENTITY to sign with a real identity.
+# Signs with SIGN_IDENTITY if set, else with the local "Ulanzi Mate Dev" identity
+# if it exists (scripts/create-dev-cert.sh: permissions survive rebuilds), else ad hoc.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 APP_NAME="Ulanzi Mate"
 EXECUTABLE="UlanziMate"
-SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+DEV_IDENTITY="Ulanzi Mate Dev"
+if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+    if security find-certificate -c "$DEV_IDENTITY" >/dev/null 2>&1; then
+        SIGN_IDENTITY="$DEV_IDENTITY"
+    else
+        SIGN_IDENTITY="-"
+    fi
+fi
 
 swift build -c release --product "$EXECUTABLE"
 BIN_DIR="$(swift build -c release --show-bin-path)"
@@ -25,4 +33,4 @@ codesign --force --options runtime --timestamp=none \
     --entitlements Bundle/UlanziMate.entitlements \
     --sign "$SIGN_IDENTITY" "$APP"
 
-echo "Built $APP"
+echo "Built $APP (signed: $SIGN_IDENTITY)"
