@@ -19,7 +19,7 @@ Non-negotiables:
 
 - **Native macOS.** Swift + SwiftUI (AppKit only where SwiftUI falls short). No Electron, no web views for core UI.
 - **Installable with Homebrew.** `brew install --cask ulanzi-mate` must always work for the latest release.
-- **Signed and notarized.** Every release artifact is Developer ID signed and notarized by Apple.
+- **Signed.** Every release is signed with the self-signed "Ulanzi Mate" identity (no paid Apple account, so not notarized). Keep that identity: macOS ties the user's permissions to it.
 - **Local-first.** No account, no telemetry without explicit opt-in.
 - **Never break the device's defaults.** A control the user hasn't mapped keeps its factory behaviour (for example, the D100H dial stays a volume knob). Quitting the app returns every device to its factory state.
 - **Battery-friendly.** No device traffic while the device or the Mac is idle or asleep. Continuous polling drains wireless devices overnight.
@@ -33,6 +33,15 @@ This repo separates *what/why* from *how*:
 | Spec  | `docs/specs/`   | Humans   | What we're building and why: user-facing behavior, device protocol facts, constraints, acceptance criteria. Readable without opening code. |
 | Plan  | `docs/plans/`   | Agents   | How to build a spec: ordered, small, verifiable steps with exact files, commands, and done-checks. |
 | ADR   | `docs/adr/`     | Both     | Architecture decisions that are expensive to reverse (one decision per file, never rewritten — superseded instead). |
+
+### README (`README.md`)
+
+The README is the front door for users, not documentation for contributors or agents. Keep it **short and human-readable**:
+
+- Contains only: a one-line pitch, supported devices, install (`brew install --cask ulanzi-mate`), first-run permissions, a screenshot, and links to `docs/` and the license.
+- Aim for **under about 100 lines**. If a section grows past a few paragraphs, move it to `docs/` and link to it.
+- Plain language for a non-developer Mac user. No protocol details, architecture, internal APIs or agent instructions; those belong in specs, ADRs or this file.
+- When you edit the README, make the smallest change that keeps it accurate, and don't let it grow without need. Reword or remove outdated content rather than appending to it.
 
 ### Specs (`docs/specs/NNNN-short-title.md`)
 
@@ -100,22 +109,24 @@ Small fixes (typos, obvious bugs, dependency bumps) don't need a spec or plan �
 
 ```
 ulanzi-mate/
-├── App/                     # macOS app target (SwiftUI, menu bar + settings window)
-├── Packages/
-│   └── UlanziKit/           # Swift package: device-agnostic core
-│       ├── Sources/
-│       │   ├── UlanziTransport/   # IOKit HID (IOHIDManager) for USB dongles and Bluetooth HID alike: match, read, write, seize
-│       │   ├── UlanziProtocol/    # Per-device message encoding/decoding (pure, no I/O)
-│       │   ├── UlanziDevices/     # Device models: VibeKey, D100H; capability descriptions
-│       │   └── UlanziActions/     # Bindings: input event → action (shortcuts, apps, media…)
-│       └── Tests/
+├── Package.swift            # single SwiftPM package: the only build definition (see ADR 0001)
+├── Sources/
+│   ├── UlanziTransport/     # IOKit HID (IOHIDManager) for USB dongles and Bluetooth HID alike: match, read, write, seize
+│   ├── UlanziProtocol/      # Per-device message encoding/decoding (pure, no I/O)
+│   ├── UlanziDevices/       # Device models: VibeKey, D100H; capability descriptions
+│   ├── UlanziActions/       # Bindings: input event → action (shortcuts, apps, media…)
+│   └── UlanziMate/          # Executable: the app (SwiftUI menu bar + settings window). Thin.
+├── Tests/
+│   └── <Target>Tests/       # one test target per library target
+├── Bundle/                  # Info.plist, entitlements, app icon: inputs to the .app bundle
 ├── docs/
 │   ├── specs/  plans/  adr/
-├── scripts/                 # build, sign, notarize, release helpers
-├── project.yml              # XcodeGen definition (source of truth for the .xcodeproj)
+├── scripts/                 # bundle the .app, sign, release, print the cask
 ├── Makefile
 └── CHANGELOG.md
 ```
+
+`UlanziKit` in this document means the four library targets together (`UlanziTransport`, `UlanziProtocol`, `UlanziDevices`, `UlanziActions`).
 
 Principles:
 
@@ -146,12 +157,12 @@ Principles:
 | -------------- | ------ |
 | Language       | Swift 6 (strict concurrency on) |
 | UI             | SwiftUI, AppKit interop when needed |
-| Min macOS      | 14 (Sonoma) |
-| Project gen    | XcodeGen (`project.yml`). **Never hand-edit `.xcodeproj`**; it is generated and git-ignored. |
-| Tests          | Swift Testing (`import Testing`); XCTest only for UI tests |
+| Min macOS      | 15 (Sequoia) |
+| Build          | **SwiftPM only** (`Package.swift`), buildable with the Xcode Command Line Tools; Xcode is optional. No `.xcodeproj` is committed. `scripts/bundle-app.sh` assembles `Ulanzi Mate.app` from the built executable and `Bundle/`. See [ADR 0001](docs/adr/0001-swiftpm-only-build.md). |
+| Tests          | Swift Testing (`import Testing`) |
 | Format / lint  | SwiftFormat + SwiftLint (configs at repo root) |
 | CI             | GitHub Actions on macOS runners |
-| Distribution   | GitHub Releases (notarized `.dmg`/`.zip`) + Homebrew cask |
+| Distribution   | GitHub Releases (signed `.zip`) + Homebrew cask in `bemble/homebrew-tap` |
 | Runtime        | Hardened Runtime, **not** App Sandbox (exclusive HID access and event interception don't work under the sandbox); not distributed through the Mac App Store |
 | Permissions    | **Input Monitoring** (to read HID devices) is required. **Accessibility** is needed only for actions that send keystrokes or mouse events, and is requested the first time such an action is configured. |
 
@@ -160,15 +171,26 @@ Principles:
 Always use the Makefile targets; they are what CI runs.
 
 ```sh
-make bootstrap   # install tools (xcodegen, swiftformat, swiftlint) via Homebrew
-make project     # generate Ulanzi Mate.xcodeproj from project.yml
-make build       # debug build of the app
-make test        # run UlanziKit + app tests
+make bootstrap   # install tools (swiftformat, swiftlint) via Homebrew
+make build       # debug build (swift build)
+make test        # run all tests (swift test)
+make app         # build and assemble a runnable "Ulanzi Mate.app" in .build/
+make run         # build the .app and launch it
 make lint        # swiftformat --lint + swiftlint
 make format      # apply swiftformat
 make check       # lint + build + test — must pass before every commit
-make release VERSION=x.y.z   # build, sign, notarize, package (maintainers only)
+make release VERSION=1.x     # universal build, sign, zip (CI does this on a tag)
 ```
+
+Developer tools (never bundled into the app):
+
+```sh
+swift run ulanzi-probe observe [seconds]   # print what the VibeKey sends; sends nothing
+swift run ulanzi-probe query               # send status queries only (no online mode)
+swift run ulanzi-probe online [seconds]    # online mode + heartbeat; returns to offline on exit
+```
+
+The terminal running the probe needs Input Monitoring.
 
 Hardware-dependent tests are tagged `.hardware` and skipped by default; run with `make test-hardware` when a device is attached.
 
@@ -187,9 +209,9 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - Branch from `main`: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(d100h): support dial press`, `fix(transport): reconnect after sleep`. Reference the spec/plan number in the body when relevant.
 - PRs: one plan (or one small fix) per PR; link the spec and plan; `make check` green.
-- [Semantic Versioning](https://semver.org/) and [Keep a Changelog](https://keepachangelog.com/).
-- Release = tag `vX.Y.Z` → CI builds, signs, notarizes, publishes to GitHub Releases, then bumps the cask in the Homebrew tap (`homebrew-tap/Casks/ulanzi-mate.rb`) with the new version and SHA-256.
-- Secrets (signing certs, notarization credentials, tap token) live only in CI secrets. Never commit them, never print them in logs.
+- Versions are `1.x`: each release bumps `x` (`1.0`, `1.1`, …), set in `CFBundleShortVersionString`. No semantic versioning. Changes follow [Keep a Changelog](https://keepachangelog.com/).
+- Release = tag `v1.x` → CI (`.github/workflows/release.yml`) builds, signs, publishes to GitHub Releases, then writes the cask in `bemble/homebrew-tap` (`Casks/ulanzi-mate.rb`) with the new version and SHA-256. A `v1.x-rc.N` tag makes a prerelease.
+- Secrets (`SIGNING_P12_BASE64`, `SIGNING_P12_PASSWORD`, `TAP_DEPLOY_KEY`) live only in CI secrets. Never commit them, never print them in logs.
 
 ## Rules for agents
 
@@ -199,5 +221,5 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - **Be careful with real hardware.** Only send commands documented in the device spec. Exploratory or *assumed* commands (reboot, unknown modes, timeouts) go behind a debug-only flag and are never sent automatically. Treat everything a device sends as untrusted: validate lengths and bounds, and never crash on a malformed report.
 - **Credit sources.** Protocol knowledge from third-party projects is cited in the spec's *Source* section (repo, commit, license). Copied code keeps its license header.
 - **Keep the build green** after every step; run `make check` before declaring anything done.
-- **Never** hand-edit generated files, commit secrets, disable lint rules inline without a comment explaining why, or push to `main`.
+- **Never** hand-edit generated files, commit an `.xcodeproj` or other build output, commit secrets, disable lint rules inline without a comment explaining why, or push to `main`.
 - Report honestly: if a test was skipped, a check failed, or something couldn't be verified on hardware, say so.
