@@ -1,4 +1,4 @@
-.PHONY: bootstrap build test lint format check app run install
+.PHONY: bootstrap build test lint format check app run install release
 
 bootstrap:
 	brew list swiftformat >/dev/null 2>&1 || brew install swiftformat
@@ -31,3 +31,7 @@ install: app
 	rm -rf "/Applications/Ulanzi Mate.app"
 	ditto ".build/Ulanzi Mate.app" "/Applications/Ulanzi Mate.app"
 	open "/Applications/Ulanzi Mate.app"
+
+# Universal, signed release zip in .build/ (CI runs this on a v1.x tag).
+release:
+	scripts/release.sh $(VERSION)

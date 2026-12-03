@@ -19,7 +19,7 @@ Non-negotiables:
 
 - **Native macOS.** Swift + SwiftUI (AppKit only where SwiftUI falls short). No Electron, no web views for core UI.
 - **Installable with Homebrew.** `brew install --cask ulanzi-mate` must always work for the latest release.
-- **Signed and notarized.** Every release artifact is Developer ID signed and notarized by Apple.
+- **Signed.** Every release is signed with the self-signed "Ulanzi Mate" identity (no paid Apple account, so not notarized). Keep that identity: macOS ties the user's permissions to it.
 - **Local-first.** No account, no telemetry without explicit opt-in.
 - **Never break the device's defaults.** A control the user hasn't mapped keeps its factory behaviour (for example, the D100H dial stays a volume knob). Quitting the app returns every device to its factory state.
 - **Battery-friendly.** No device traffic while the device or the Mac is idle or asleep. Continuous polling drains wireless devices overnight.
@@ -121,7 +121,7 @@ ulanzi-mate/
 ├── Bundle/                  # Info.plist, entitlements, app icon: inputs to the .app bundle
 ├── docs/
 │   ├── specs/  plans/  adr/
-├── scripts/                 # bundle the .app, sign, notarize, release
+├── scripts/                 # bundle the .app, sign, release, print the cask
 ├── Makefile
 └── CHANGELOG.md
 ```
@@ -162,7 +162,7 @@ Principles:
 | Tests          | Swift Testing (`import Testing`) |
 | Format / lint  | SwiftFormat + SwiftLint (configs at repo root) |
 | CI             | GitHub Actions on macOS runners |
-| Distribution   | GitHub Releases (notarized `.dmg`/`.zip`) + Homebrew cask |
+| Distribution   | GitHub Releases (signed `.zip`) + Homebrew cask in `bemble/homebrew-tap` |
 | Runtime        | Hardened Runtime, **not** App Sandbox (exclusive HID access and event interception don't work under the sandbox); not distributed through the Mac App Store |
 | Permissions    | **Input Monitoring** (to read HID devices) is required. **Accessibility** is needed only for actions that send keystrokes or mouse events, and is requested the first time such an action is configured. |
 
@@ -179,7 +179,7 @@ make run         # build the .app and launch it
 make lint        # swiftformat --lint + swiftlint
 make format      # apply swiftformat
 make check       # lint + build + test — must pass before every commit
-make release VERSION=1.x     # build, sign, notarize, package (maintainers only)
+make release VERSION=1.x     # universal build, sign, zip (CI does this on a tag)
 ```
 
 Developer tools (never bundled into the app):
@@ -210,8 +210,8 @@ Hardware-dependent tests are tagged `.hardware` and skipped by default; run with
 - [Conventional Commits](https://www.conventionalcommits.org/): `feat(d100h): support dial press`, `fix(transport): reconnect after sleep`. Reference the spec/plan number in the body when relevant.
 - PRs: one plan (or one small fix) per PR; link the spec and plan; `make check` green.
 - Versions are `1.x`: each release bumps `x` (`1.0`, `1.1`, …), set in `CFBundleShortVersionString`. No semantic versioning. Changes follow [Keep a Changelog](https://keepachangelog.com/).
-- Release = tag `v1.x` → CI builds, signs, notarizes, publishes to GitHub Releases, then bumps the cask in the Homebrew tap (`homebrew-tap/Casks/ulanzi-mate.rb`) with the new version and SHA-256.
-- Secrets (signing certs, notarization credentials, tap token) live only in CI secrets. Never commit them, never print them in logs.
+- Release = tag `v1.x` → CI (`.github/workflows/release.yml`) builds, signs, publishes to GitHub Releases, then writes the cask in `bemble/homebrew-tap` (`Casks/ulanzi-mate.rb`) with the new version and SHA-256. A `v1.x-rc.N` tag makes a prerelease.
+- Secrets (`SIGNING_P12_BASE64`, `SIGNING_P12_PASSWORD`, `TAP_DEPLOY_KEY`) live only in CI secrets. Never commit them, never print them in logs.
 
 ## Rules for agents
 
