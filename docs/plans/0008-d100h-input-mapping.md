@@ -1,6 +1,6 @@
 ---
 spec: docs/specs/0008-d100h-input-mapping.md
-status: todo
+status: in-progress
 ---
 
 # Plan 0008: D100H input mapping
