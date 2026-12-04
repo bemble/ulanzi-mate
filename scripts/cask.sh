@@ -27,8 +27,13 @@ cask "ulanzi-mate" do
   ]
 
   caveats <<~EOS
-    Ulanzi Mate is not notarized by Apple. The first time you open it, macOS
-    blocks it: go to System Settings > Privacy & Security and click Open Anyway.
+    Ulanzi Mate is not notarized by Apple, so macOS blocks it until you unblock it
+    (again after each upgrade):
+
+      xattr -dr com.apple.quarantine "/Applications/Ulanzi Mate.app"
+
+    Or open it once, then click Open Anyway in
+    System Settings > Privacy & Security.
   EOS
 end
 CASK
