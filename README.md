@@ -34,7 +34,13 @@ Needs macOS 15 or later.
 brew install --cask bemble/tap/ulanzi-mate
 ```
 
-Ulanzi Mate isn't notarized by Apple, so macOS blocks it the first time. Open *System Settings → Privacy & Security* and click **Open Anyway**. Updates come with `brew upgrade` and keep your permissions.
+Ulanzi Mate isn't notarized by Apple, so macOS blocks it the first time. Unblock it from the Terminal:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Ulanzi Mate.app"
+```
+
+Or open it once, then click **Open Anyway** in *System Settings → Privacy & Security*. Do this again after each `brew upgrade`; your permissions are kept.
 
 To build from source instead:
 
