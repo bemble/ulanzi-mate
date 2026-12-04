@@ -101,7 +101,7 @@ struct VibeKeySettings: View {
                     .foregroundStyle(.secondary)
             }
             Section("Controls") {
-                ForEach(Trigger.allCases, id: \.self) { trigger in
+                ForEach(Trigger.all(for: .vibeKey), id: \.self) { trigger in
                     TriggerRow(
                         input: input,
                         profile: profile,

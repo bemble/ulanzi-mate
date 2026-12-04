@@ -84,17 +84,29 @@ enum MappingEditor {
         }
     }
 
-    /// What Factory does for `trigger`, as captured on the device (vibekey.md).
+    /// What Factory does for `trigger`, as captured on the device (vibekey.md, d100h.md).
     static func factorySummary(_ trigger: Trigger) -> String {
-        switch trigger {
-        case .key1Press: "⌘H, hides the front app"
-        case .key2Press: "↩ Return"
-        case .key3Press: "⎋ Escape"
-        case .knobPress: "⌫ Delete"
-        case .knobLeft, .knobRight: "Scroll"
-        case .key1LongPress, .key2LongPress, .key3LongPress, .knobLongPress: "Same as press"
-        }
+        trigger.isLongPress ? "Same as press" : factorySummaries[trigger] ?? ""
     }
+
+    private static let factorySummaries: [Trigger: String] = [
+        .key1Press: "⌘H, hides the front app",
+        .key2Press: "↩ Return",
+        .key3Press: "⎋ Escape",
+        .knobPress: "⌫ Delete",
+        .knobLeft: "Scroll",
+        .knobRight: "Scroll",
+        .d100hTopLeftPress: "Previous track",
+        .d100hTopMiddlePress: "Play/Pause",
+        .d100hTopRightPress: "Next track",
+        .d100hLeftTopPress: "⌘V, paste",
+        .d100hLeftBottomPress: "⌘C, copy",
+        .d100hRightTopPress: "⌘⇧Z, redo",
+        .d100hRightBottomPress: "⌘Z, undo",
+        .d100hDialPress: "Mute",
+        .d100hDialLeft: "Volume down",
+        .d100hDialRight: "Volume up"
+    ]
 
     /// What an app row inherits, shown next to "Use global".
     static func globalSummary(_ set: MappingSet, _ trigger: Trigger) -> String {

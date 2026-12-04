@@ -1,10 +1,36 @@
-/// A customizable VibeKey trigger (spec 0004 › Triggers).
+/// A device whose controls can be mapped.
+public enum MappedDevice: String, CaseIterable, Sendable {
+    case vibeKey
+    case d100h
+}
+
+/// A customizable trigger: VibeKey (spec 0004 › Triggers) or D100H (spec 0008 › Triggers).
+/// Raw values are the keys of the mappings file: never rename them.
 public enum Trigger: String, CaseIterable, Codable, CodingKeyRepresentable, Sendable {
     case key1Press, key1LongPress
     case key2Press, key2LongPress
     case key3Press, key3LongPress
     case knobPress, knobLongPress
     case knobLeft, knobRight
+
+    case d100hTopLeftPress, d100hTopLeftLongPress
+    case d100hTopMiddlePress, d100hTopMiddleLongPress
+    case d100hTopRightPress, d100hTopRightLongPress
+    case d100hLeftTopPress, d100hLeftTopLongPress
+    case d100hLeftBottomPress, d100hLeftBottomLongPress
+    case d100hRightTopPress, d100hRightTopLongPress
+    case d100hRightBottomPress, d100hRightBottomLongPress
+    case d100hDialPress
+    case d100hDialLeft, d100hDialRight
+
+    public var device: MappedDevice {
+        rawValue.hasPrefix("d100h") ? .d100h : .vibeKey
+    }
+
+    /// The device's triggers, in display order.
+    public static func all(for device: MappedDevice) -> [Self] {
+        allCases.filter { $0.device == device }
+    }
 
     public var title: String {
         switch self {
@@ -18,12 +44,31 @@ public enum Trigger: String, CaseIterable, Codable, CodingKeyRepresentable, Send
         case .knobLongPress: "Knob long press"
         case .knobLeft: "Knob left (per step)"
         case .knobRight: "Knob right (per step)"
+        case .d100hTopLeftPress: "Top left (Previous)"
+        case .d100hTopLeftLongPress: "Top left long press"
+        case .d100hTopMiddlePress: "Top middle (Play/Pause)"
+        case .d100hTopMiddleLongPress: "Top middle long press"
+        case .d100hTopRightPress: "Top right (Next)"
+        case .d100hTopRightLongPress: "Top right long press"
+        case .d100hLeftTopPress: "Left top (Paste)"
+        case .d100hLeftTopLongPress: "Left top long press"
+        case .d100hLeftBottomPress: "Left bottom (Copy)"
+        case .d100hLeftBottomLongPress: "Left bottom long press"
+        case .d100hRightTopPress: "Right top (Redo)"
+        case .d100hRightTopLongPress: "Right top long press"
+        case .d100hRightBottomPress: "Right bottom (Undo)"
+        case .d100hRightBottomLongPress: "Right bottom long press"
+        case .d100hDialPress: "Dial press (Mute)"
+        case .d100hDialLeft: "Dial left (per step)"
+        case .d100hDialRight: "Dial right (per step)"
         }
     }
 
     public var isLongPress: Bool {
         switch self {
-        case .key1LongPress, .key2LongPress, .key3LongPress, .knobLongPress: true
+        case .key1LongPress, .key2LongPress, .key3LongPress, .knobLongPress,
+             .d100hTopLeftLongPress, .d100hTopMiddleLongPress, .d100hTopRightLongPress,
+             .d100hLeftTopLongPress, .d100hLeftBottomLongPress, .d100hRightTopLongPress, .d100hRightBottomLongPress: true
         default: false
         }
     }

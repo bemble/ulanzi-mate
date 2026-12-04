@@ -83,8 +83,29 @@ struct MappingCodingTests {
         #expect(Modifiers([.command, .shift, .option, .control, .function]).symbols == "fn ⌃⌥⇧⌘")
     }
 
-    @Test func tenTriggersFourLongPresses() {
-        #expect(Trigger.allCases.count == 10)
-        #expect(Trigger.allCases.filter(\.isLongPress).count == 4)
+    @Test func tenVibeKeyTriggersFourLongPresses() {
+        #expect(Trigger.all(for: .vibeKey).count == 10)
+        #expect(Trigger.all(for: .vibeKey).filter(\.isLongPress).count == 4)
+    }
+
+    @Test func seventeenD100HTriggersSevenLongPresses() {
+        #expect(Trigger.all(for: .d100h).count == 17)
+        #expect(Trigger.all(for: .d100h).filter(\.isLongPress).count == 7)
+        #expect(!Trigger.all(for: .d100h).contains(.knobPress))
+    }
+
+    @Test func everyKeyBelongsToOneDeviceWithItsLongPress() {
+        for key in MappedKey.allCases {
+            #expect(key.longPress.map { $0.device == key.press.device && $0.isLongPress } ?? true)
+            #expect(!key.press.isLongPress)
+        }
+        #expect(MappedKey.d100hDial.longPress == nil)
+    }
+
+    @Test func vibeKeyFileKeysAreUnchanged() {
+        #expect(Trigger.all(for: .vibeKey).map(\.rawValue) == [
+            "key1Press", "key1LongPress", "key2Press", "key2LongPress", "key3Press", "key3LongPress",
+            "knobPress", "knobLongPress", "knobLeft", "knobRight"
+        ])
     }
 }

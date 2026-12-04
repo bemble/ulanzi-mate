@@ -111,4 +111,21 @@ struct HIDKeyboardTests {
         #expect(HIDKeyboard.modifiers(hidBits: 0x80) == .command)
         #expect(HIDKeyboard.modifiers(hidBits: 0x27) == [.control, .shift, .option])
     }
+
+    @Test func d100hKeyHasALongPress() {
+        var mapper = Core(mappings: MappingSet(global: Profile(behaviors: [
+            .d100hLeftTopPress: .shortcut(save),
+            .d100hLeftTopLongPress: .shortcut(zoomIn)
+        ])), factory: [:])
+        #expect(mapper.handle(.key(.d100hLeftTop, isDown: true), at: time(0), frontmostBundleID: nil).isEmpty)
+        #expect(mapper.advance(to: time(1000), frontmostBundleID: nil) == tap(zoomIn))
+        #expect(mapper.handle(.key(.d100hLeftTop, isDown: false), at: time(1500), frontmostBundleID: nil).isEmpty)
+    }
+
+    @Test func d100hDialPressFiresAtOnceWithoutLongPress() {
+        var mapper = Core(mappings: MappingSet(global: Profile(behaviors: [.d100hDialPress: .shortcut(save)])), factory: [:])
+        #expect(mapper.handle(.key(.d100hDial, isDown: true), at: time(0), frontmostBundleID: nil) == tap(save))
+        #expect(mapper.nextDeadline == nil)
+        #expect(mapper.handle(.key(.d100hDial, isDown: false), at: time(0), frontmostBundleID: nil).isEmpty)
+    }
 }

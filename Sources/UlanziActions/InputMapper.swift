@@ -1,7 +1,7 @@
 /// A device input, already decoded, in device-agnostic terms.
 public enum InputEvent: Equatable, Sendable {
     case key(MappedKey, isDown: Bool)
-    /// One knob detent; `trigger` is `.knobLeft` or `.knobRight`.
+    /// One knob or dial detent: a `…Left` or `…Right` trigger.
     case step(Trigger)
     /// A keystroke the device sent that isn't a known control: passed through.
     case otherKey(keyCode: UInt16, modifiers: Modifiers, isDown: Bool)
@@ -62,7 +62,7 @@ public struct InputMapperCore<Instant: InstantProtocol & Sendable>: Sendable whe
     public mutating func handle(_ event: InputEvent, at now: Instant, frontmostBundleID: String?) -> [SyntheticEvent] {
         switch event {
         case let .key(key, isDown: true):
-            let hasCustomLongPress = mappings.resolve(key.longPress, frontmostBundleID: frontmostBundleID) != .factory
+            let hasCustomLongPress = key.longPress.map { mappings.resolve($0, frontmostBundleID: frontmostBundleID) != .factory } ?? false
             let outputs = recognizer.keyDown(key, at: now, hasCustomLongPress: hasCustomLongPress)
             return perform(outputs, frontmostBundleID: frontmostBundleID)
         case let .key(key, isDown: false):
