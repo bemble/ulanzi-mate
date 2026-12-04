@@ -14,7 +14,7 @@
 ## What it does
 
 - **Status at a glance.** One dot per device in the menu bar: gray when off, then green, yellow, orange or red as the battery runs down. The menu shows battery, charging, firmware and serial number.
-- **Remap the VibeKey.** Each key (press and long press) and the knob (turn and press) can send a keyboard shortcut, a single key such as Caps Lock or right ⌘, or a system function: media, volume, brightness, scrolling, dictation, Mission Control, Spotlight, lock screen…
+- **Remap your controls.** Each key (press and long press), knob or dial (turn and press) of the VibeKey and the D100H can send a keyboard shortcut, a single key such as Caps Lock or right ⌘, or a system function: media, volume, brightness, scrolling, dictation, Mission Control, Spotlight, lock screen…
 - **Per-app profiles.** Set controls for all apps, then change some of them for a given app. Anything left alone keeps its factory behavior.
 - **VibeKey device settings.** Standby delay, turn-off delay and LED ring, written to the device itself.
 - **Battery friendly.** The app goes quiet when the VibeKey is idle or the Mac sleeps.
@@ -24,7 +24,7 @@
 | Device | Connection | Support |
 | --- | --- | --- |
 | Ulanzi VibeKey (AU05) | USB dongle | Status, remapping, device settings |
-| Ulanzi D100H Dial | Bluetooth | Status and battery |
+| Ulanzi D100H Dial | Bluetooth | Status, battery, remapping |
 
 ## Install
 
@@ -52,7 +52,7 @@ make install     # builds "Ulanzi Mate.app" and copies it to /Applications
 ## Permissions
 
 - **Input Monitoring**, to read your Ulanzi devices.
-- **Accessibility**, to send shortcuts when you remap the VibeKey.
+- **Accessibility**, to send shortcuts and functions when you remap a device.
 - **Bluetooth**, only if you have a D100H, to read its battery.
 
 The app asks for each one when it needs it, or grant them in *System Settings → Privacy & Security*.

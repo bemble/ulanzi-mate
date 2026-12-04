@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: implemented
 plan: docs/plans/0008-d100h-input-mapping.md
 ---
 

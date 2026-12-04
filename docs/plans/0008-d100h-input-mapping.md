@@ -1,6 +1,6 @@
 ---
 spec: docs/specs/0008-d100h-input-mapping.md
-status: in-progress
+status: done
 ---
 
 # Plan 0008: D100H input mapping
@@ -19,8 +19,8 @@ status: in-progress
 - [x] 3. **Decoder.** `D100HDecoder` (UlanziProtocol): Consumer Control and Keyboard reports → control down/up and dial steps; unknown keystrokes pass through. Byte-fixture tests from step 1's captures. — verify: `make check`
 - [x] 4. **Factory and input.** `D100HFactory` (media and volume through the existing system functions, editing keys ⌘V, ⌘C, ⌘⇧Z, ⌘Z as keystrokes, held keys down/up). `InputController` handles one pipeline per device: the VibeKey seized as today, the D100H read non-exclusively with an event tap dropping events from its event service (ADR 0003), looked up on each attach. `AppModel` hands it the D100H's device ID as it attaches and detaches. — verify: `make check`, controller tests with fakes (seize only with overrides, release, re-seize on reconnect)
 - [x] 5. **Settings.** The D100H page shows the profile picker and its seventeen triggers, sharing the VibeKey page's views. — verify: `make check`
-- [ ] 6. **Manual verification**: spec criteria 1–7 on the hardware. — verify: Notes filled in
-- [ ] 7. **Docs**: README, device spec; plan done, spec implemented. — verify: `make check`
+- [x] 6. **Manual verification**: spec criteria 1–7 on the hardware. — verify: Notes filled in
+- [x] 7. **Docs**: README, device spec; plan done, spec implemented. — verify: `make check`
 
 ## Done when
 
@@ -38,4 +38,4 @@ status: in-progress
   - The editing keys send **⌘V, ⌘C, ⌘⇧Z, ⌘Z** on macOS, not Ctrl as the Windows research says.
   - The **dial press has no hold** (press and release in the same millisecond): no dial long press. **Spec 0008 needs updating** (triggers, factory column, motivation); flagged to the user.
   - The event service's registry ID changes on every reconnect: look it up on attach.
-
+- **Step 6 (2026-12-04).** The user tested spec criteria 1–7 on the hardware (no mapping, a single remap with factory re-creation, a per-app dial, long press, reconnect, the real keyboard unaffected): all passed.
