@@ -16,6 +16,14 @@ struct UlanziMateApp: App {
             store: MappingStore(url: MappingStore.defaultURL),
             accessibility: SystemAccessibilityPermission(),
             poster: CGEventPoster(),
+            d100h: InputController.D100HInput(
+                open: { id in try connector.open(id, exclusive: false) },
+                filter: CGEventSenderFilter(),
+                senders: {
+                    let match = DeviceModel.d100h.hidMatch
+                    return HIDEventServices.registryIDs(vendorID: match.vendorID, productID: match.productID)
+                }
+            ),
             openInput: { id in try connector.open(id, exclusive: true) }
         )
         let model = AppModel(

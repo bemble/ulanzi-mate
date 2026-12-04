@@ -7,6 +7,8 @@
 //   swift run ulanzi-probe d100h-ble [seconds] read the D100H's Bluetooth LE battery/device info (read-only)
 //   swift run ulanzi-probe seize [seconds]     like observe, but opens the VibeKey's keyboard/mouse/media
 //                                              interface exclusively, so macOS stops receiving it; released on exit
+//   swift run ulanzi-probe d100h [seconds]     print every input report from the D100H; sends nothing
+//   swift run ulanzi-probe d100h-seize [s]     the same, with the D100H opened exclusively; released on exit
 
 import Dispatch
 import Foundation
@@ -105,10 +107,14 @@ if mode == "d100h-ble" {
     exit(0)
 }
 
+if mode == "d100h" || mode == "d100h-seize" {
+    await runD100HInput(seize: mode == "d100h-seize", seconds: seconds)
+}
+
 guard ["observe", "query", "settings", "set", "online", "seize"].contains(mode) else {
     print(
         "usage: ulanzi-probe observe [seconds] | query | settings | set <standby|sleep|mic|noise|led> <value>"
-            + " | online [seconds] | seize [seconds] | d100h-ble [seconds]"
+            + " | online [seconds] | seize [seconds] | d100h-ble [seconds] | d100h [seconds] | d100h-seize [seconds]"
     )
     exit(mode == "help" ? 0 : 2)
 }

@@ -72,4 +72,11 @@ struct MappingEditorTests {
         #expect(KeyNames.display(Shortcut(keyCode: 36, modifiers: [.command, .shift])) == "⇧⌘↩")
         #expect(KeyNames.display(Shortcut(keyCode: 122)) == "F1")
     }
+
+    @Test func everyPressHasAFactorySummary() {
+        for trigger in Trigger.allCases where !trigger.isLongPress {
+            #expect(!MappingEditor.factorySummary(trigger).isEmpty, "\(trigger)")
+        }
+        #expect(MappingEditor.factorySummary(.d100hTopLeftLongPress) == "Same as press")
+    }
 }

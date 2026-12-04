@@ -1,6 +1,9 @@
-/// A VibeKey key that supports press and long press.
+/// A key of a mapped device: a press, and a long press when the device reports holds.
 public enum MappedKey: CaseIterable, Sendable {
     case key1, key2, key3, knob
+    case d100hTopLeft, d100hTopMiddle, d100hTopRight
+    case d100hLeftTop, d100hLeftBottom, d100hRightTop, d100hRightBottom
+    case d100hDial
 
     public var press: Trigger {
         switch self {
@@ -8,15 +11,32 @@ public enum MappedKey: CaseIterable, Sendable {
         case .key2: .key2Press
         case .key3: .key3Press
         case .knob: .knobPress
+        case .d100hTopLeft: .d100hTopLeftPress
+        case .d100hTopMiddle: .d100hTopMiddlePress
+        case .d100hTopRight: .d100hTopRightPress
+        case .d100hLeftTop: .d100hLeftTopPress
+        case .d100hLeftBottom: .d100hLeftBottomPress
+        case .d100hRightTop: .d100hRightTopPress
+        case .d100hRightBottom: .d100hRightBottomPress
+        case .d100hDial: .d100hDialPress
         }
     }
 
-    public var longPress: Trigger {
+    /// Nil for the D100H dial press, which arrives without hold information.
+    public var longPress: Trigger? {
         switch self {
         case .key1: .key1LongPress
         case .key2: .key2LongPress
         case .key3: .key3LongPress
         case .knob: .knobLongPress
+        case .d100hTopLeft: .d100hTopLeftLongPress
+        case .d100hTopMiddle: .d100hTopMiddleLongPress
+        case .d100hTopRight: .d100hTopRightLongPress
+        case .d100hLeftTop: .d100hLeftTopLongPress
+        case .d100hLeftBottom: .d100hLeftBottomLongPress
+        case .d100hRightTop: .d100hRightTopLongPress
+        case .d100hRightBottom: .d100hRightBottomLongPress
+        case .d100hDial: nil
         }
     }
 }
@@ -77,7 +97,7 @@ public struct GestureRecognizer<Instant: InstantProtocol & Sendable>: Sendable w
             [.ended(key.press)]
         case let .pending(deadline):
             // A late timer still counts: what matters is how long the key was held.
-            [.tap(now >= deadline ? key.longPress : key.press)]
+            [.tap(now >= deadline ? key.longPress ?? key.press : key.press)]
         case .longPressed, nil:
             []
         }
@@ -86,9 +106,9 @@ public struct GestureRecognizer<Instant: InstantProtocol & Sendable>: Sendable w
     public mutating func advance(to now: Instant) -> [GestureOutput] {
         var outputs: [GestureOutput] = []
         for key in MappedKey.allCases {
-            if case let .pending(deadline) = states[key], now >= deadline {
+            if case let .pending(deadline) = states[key], now >= deadline, let longPress = key.longPress {
                 states[key] = .longPressed
-                outputs.append(.tap(key.longPress))
+                outputs.append(.tap(longPress))
             }
         }
         return outputs
