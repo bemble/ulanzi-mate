@@ -18,7 +18,7 @@ status: in-progress
 - [x] 2. **Triggers per device.** Add the D100H triggers and keys to `Trigger` / `MappedKey` (no long press for the dial; raw values prefixed `d100h…`, so existing VibeKey JSON keys don't change), with `Trigger.all(for: MappedDevice)` grouping used by the UI. — verify: `make check`, mapping and recognizer tests for D100H keys
 - [x] 3. **Decoder.** `D100HDecoder` (UlanziProtocol): Consumer Control and Keyboard reports → control down/up and dial steps; unknown keystrokes pass through. Byte-fixture tests from step 1's captures. — verify: `make check`
 - [x] 4. **Factory and input.** `D100HFactory` (media and volume through the existing system functions, editing keys ⌘V, ⌘C, ⌘⇧Z, ⌘Z as keystrokes, held keys down/up). `InputController` handles one pipeline per device: the VibeKey seized as today, the D100H read non-exclusively with an event tap dropping events from its event service (ADR 0003), looked up on each attach. `AppModel` hands it the D100H's device ID as it attaches and detaches. — verify: `make check`, controller tests with fakes (seize only with overrides, release, re-seize on reconnect)
-- [ ] 5. **Settings.** The D100H page shows the profile picker and its seventeen triggers, sharing the VibeKey page's views. — verify: `make check`
+- [x] 5. **Settings.** The D100H page shows the profile picker and its seventeen triggers, sharing the VibeKey page's views. — verify: `make check`
 - [ ] 6. **Manual verification**: spec criteria 1–7 on the hardware. — verify: Notes filled in
 - [ ] 7. **Docs**: README, device spec; plan done, spec implemented. — verify: `make check`
 
