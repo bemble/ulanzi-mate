@@ -14,7 +14,7 @@ status: in-progress
 
 ## Steps
 
-- [ ] 1. **Probe (gate).** `ulanzi-probe d100h [seconds]` prints every report from the D100H; `ulanzi-probe d100h-seize [seconds]` does the same with the device opened exclusively. With the user: each control's reports (keyboard report layout, dial press collection, fast dial turns); whether seizing stops volume, media and Ctrl keys over Bluetooth; whether the battery still reads while seized; what happens on disconnect and reconnect. Record in d100h.md (promote to **confirmed**) and write ADR 0003 if seizing works. **Stop and report** if seizing doesn't work over Bluetooth: the spec needs another approach. — verify: findings recorded, user confirmed
+- [x] 1. **Probe (gate).** `ulanzi-probe d100h [seconds]` prints every report from the D100H; `ulanzi-probe d100h-seize [seconds]` does the same with the device opened exclusively. With the user: each control's reports (keyboard report layout, dial press collection, fast dial turns); whether seizing stops volume, media and Ctrl keys over Bluetooth; whether the battery still reads while seized; what happens on disconnect and reconnect. Record in d100h.md (promote to **confirmed**) and write ADR 0003 if seizing works. **Stop and report** if seizing doesn't work over Bluetooth: the spec needs another approach. — verify: findings recorded, user confirmed
 - [ ] 2. **Triggers per device.** Add the D100H triggers and keys to `Trigger` / `MappedKey` (raw values prefixed `d100h…`, so existing VibeKey JSON keys don't change), with `Trigger.allCases(for: DeviceModel)`-style grouping used by the UI. — verify: `make check`, mapping and recognizer tests for D100H keys
 - [ ] 3. **Decoder.** `D100HDecoder` (UlanziProtocol): Consumer Control and Keyboard reports → control down/up and dial steps; unknown keystrokes pass through. Byte-fixture tests from step 1's captures. — verify: `make check`
 - [ ] 4. **Factory and input.** `D100HFactory` (media and volume through the existing system functions, Ctrl keys as keystrokes, held keys down/up). `InputController` handles one pipeline and one seized connection per device; `AppModel` hands it the D100H's device ID as it attaches and detaches. — verify: `make check`, controller tests with fakes (seize only with overrides, release, re-seize on reconnect)
@@ -32,3 +32,10 @@ status: in-progress
 | 8 decoding and factory tests | steps 3, 4 |
 
 ## Notes
+
+- **Step 1 (2026-12-04).** Developer terminals lack Input Monitoring, so the capture ran inside Ulanzi Mate itself (a temporary, defaults-gated logger, removed afterwards); the `ulanzi-probe d100h` modes stay for terminals that have the permission. Findings in d100h.md › Input on macOS:
+  - **Seizing is refused** (`kIOReturnNotPrivileged`: keyboard devices need root). A per-device `UserKeyMapping` silences media and volume but not the editing keys. An **event tap dropping events whose `CGEvent` field 87 equals the D100H's event-service registry ID** silences every control, precisely. Recorded as ADR 0003; this replaces "takes the D100H's input exclusively" in the spec and step 4.
+  - The editing keys send **⌘V, ⌘C, ⌘⇧Z, ⌘Z** on macOS, not Ctrl as the Windows research says.
+  - The **dial press has no hold** (press and release in the same millisecond): no dial long press. **Spec 0008 needs updating** (triggers, factory column, motivation); flagged to the user.
+  - The event service's registry ID changes on every reconnect: look it up on attach.
+
