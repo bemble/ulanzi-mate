@@ -34,6 +34,8 @@ final class AppModel {
     /// Receives the VibeKey's composite interface, to override its controls.
     private let input: InputController?
     @ObservationIgnored private var vibeKeyInputIDs: [DiscoveredDevice.ID] = []
+    /// Attached D100H units, in attach order; the first one can be overridden.
+    @ObservationIgnored private var d100hIDs: [DiscoveredDevice.ID] = []
     @ObservationIgnored private var bluetoothTask: Task<Void, Never>?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     /// Attached VibeKey interfaces, in attach order; the first one gets a session.
@@ -123,6 +125,14 @@ final class AppModel {
                 bluetooth.refresh()
             }
         }
+        track(event)
+        openVibeKeyIfNeeded()
+        input?.setVibeKeyInput(vibeKeyInputIDs.first)
+        input?.setD100HInput(d100hIDs.first)
+    }
+
+    /// Keeps the attached VibeKey interfaces and D100H units, in attach order.
+    private func track(_ event: DiscoveryEvent) {
         switch event {
         case let .attached(device) where device.match == DeviceModel.vibeKeyInputMatch:
             vibeKeyInputIDs.append(device.id)
@@ -130,17 +140,20 @@ final class AppModel {
             if !vibeKeyIDs.contains(device.id) {
                 vibeKeyIDs.append(device.id)
             }
+        case let .attached(device) where DeviceModel(match: device.match) == .d100h:
+            if !d100hIDs.contains(device.id) {
+                d100hIDs.append(device.id)
+            }
         case let .removed(id):
             vibeKeyIDs.removeAll { $0 == id }
             vibeKeyInputIDs.removeAll { $0 == id }
+            d100hIDs.removeAll { $0 == id }
             if vibeKey?.id == id {
                 closeVibeKey()
             }
         default:
             break
         }
-        openVibeKeyIfNeeded()
-        input?.setVibeKeyInput(vibeKeyInputIDs.first)
     }
 
     // MARK: - D100H over Bluetooth

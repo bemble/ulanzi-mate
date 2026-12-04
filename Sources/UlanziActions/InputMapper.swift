@@ -22,6 +22,8 @@ public enum SyntheticEvent: Equatable, Sendable {
 public enum FactoryAction: Equatable, Sendable {
     case key(Shortcut)
     case scroll(lines: Int)
+    /// A system action performed at once (media keys, volume).
+    case function(SystemFunction)
 }
 
 public enum VibeKeyFactory {
@@ -34,6 +36,24 @@ public enum VibeKeyFactory {
         .knobPress: .key(Shortcut(keyCode: 51)), // Backspace
         .knobLeft: .scroll(lines: -1),
         .knobRight: .scroll(lines: 1)
+    ]
+}
+
+public enum D100HFactory {
+    /// The D100H's factory behavior on macOS, from the captures (d100h.md › Input on macOS).
+    /// The dial press has no long press; the other long presses have none either:
+    /// a key just acts as a plain press.
+    public static let actions: [Trigger: FactoryAction] = [
+        .d100hTopLeftPress: .function(.previousTrack),
+        .d100hTopMiddlePress: .function(.playPause),
+        .d100hTopRightPress: .function(.nextTrack),
+        .d100hLeftTopPress: .key(Shortcut(keyCode: 9, modifiers: .command)), // ⌘V
+        .d100hLeftBottomPress: .key(Shortcut(keyCode: 8, modifiers: .command)), // ⌘C
+        .d100hRightTopPress: .key(Shortcut(keyCode: 6, modifiers: [.command, .shift])), // ⌘⇧Z
+        .d100hRightBottomPress: .key(Shortcut(keyCode: 6, modifiers: .command)), // ⌘Z
+        .d100hDialPress: .function(.mute),
+        .d100hDialLeft: .function(.volumeDown),
+        .d100hDialRight: .function(.volumeUp)
     ]
 }
 
@@ -111,6 +131,8 @@ public struct InputMapperCore<Instant: InstantProtocol & Sendable>: Sendable whe
                 return Self.tap(shortcut)
             case let .scroll(lines):
                 return [.scroll(lines: lines)]
+            case let .function(function):
+                return function.events
             case nil:
                 return []
             }
